@@ -23,6 +23,27 @@ subtitles, spoken form for the voice). [SCRIPT.md](SCRIPT.md) is the visual scri
 shots, the generated narration blocks and the netlist facts behind them. Each
 `scenes/sNN_*.py` implements section **SNN**.
 
+## The Forge film (draft)
+
+A second film explains how the CPLD on Slot-otter Forge works. It uses the same
+framework, selected with `OTTER_FILM=forge` (default: `classic`), and builds into
+`build/forge/`:
+
+```sh
+OTTER_FILM=forge .venv/bin/python render.py voice
+OTTER_FILM=forge .venv/bin/python render.py all --res 854x480
+```
+
+- `forge_scenes/` holds its scenes and narration; `forge/STORY.md` the story.
+- The board shots use `pcb/cpld/cpld.kicad_pcb`.
+- Inside the chip, `forge_scenes/die.py` draws the ATF1504AS from its own build.
+  `forge/jed_map.py` decodes `pcb/cpld/logic/build/slototter.jed`: every AND-array
+  fuse of the 142 product terms. It names each term (sum, clock, output enable,
+  foldback) by matching it to the fitted equations in `slototter.fit`. The
+  switch-matrix signal of each line comes from the same report. The floorplan
+  (where blocks and pads sit on the silicon) is schematic.
+- All activity comes from `forge/cpld_model.py`, a cycle model of `slototter.pld`.
+
 ## Setup
 
 ```sh

@@ -33,7 +33,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from otter.config import W, H, FPS, BUILD, REPO, PCB_FILE, PLATE_PNG, PLATE_JSON  # noqa: E402
+from otter.config import W, H, FPS, BUILD, REPO, PCB_FILE, PLATE_PNG, PLATE_JSON, SCENE_PKG, OUT_NAME  # noqa: E402
 
 VO_DIR = os.path.join(BUILD, 'voiceover')
 VOICE = os.environ.get('OTTER_VOICE', 'af_heart')
@@ -49,8 +49,8 @@ def scenes(timed=True):
     (every render follows the narration; needs `render.py voice` first)."""
     global _SCENES, _TIMED
     if _SCENES is None:
-        pkg = importlib.import_module('scenes')
-        _SCENES = [importlib.import_module(f'scenes.{m}').SCENE for m in pkg.ORDER]
+        pkg = importlib.import_module(SCENE_PKG)
+        _SCENES = [importlib.import_module(f'{SCENE_PKG}.{m}').SCENE for m in pkg.ORDER]
     if timed and not _TIMED:
         _TIMED = True
         setup_vo()
@@ -122,7 +122,9 @@ def render_frame(job):
         under = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
         c2 = cairo.Context(under)
         c2.scale(w / W, h / H)
-        prev.render(_STAGE, c2, prev.length, view=sc.view(sc.scene_time(t)), captions=False)
+        same_space = getattr(prev, 'space', None) == getattr(sc, 'space', None)   # board mm vs die units
+        prev.render(_STAGE, c2, prev.length, view=sc.view(sc.scene_time(t)) if same_space else None,
+                    captions=False)
         under.flush()
         ctx.save()
         ctx.identity_matrix()
@@ -147,7 +149,7 @@ def parse_res(s):
 
 # --------------------------------------------------------------------------
 def narration_jobs():
-    from scenes.narration import NARRATION
+    NARRATION = importlib.import_module(f'{SCENE_PKG}.narration').NARRATION
     jobs = []
     for sc in scenes(timed=False):
         for i, (_t, _sub, spoken) in enumerate(NARRATION.get(sc.name, [])):
@@ -158,7 +160,8 @@ def narration_jobs():
 def setup_vo():
     """Attach voice-over timing to every scene (needs `render.py voice` first)."""
     import json
-    from scenes.narration import NARRATION, subtitle
+    NARRATION = importlib.import_module(f'{SCENE_PKG}.narration').NARRATION
+    subtitle = importlib.import_module(f'{SCENE_PKG}.narration').subtitle
     from otter.voiceover import VoTiming
     man_path = os.path.join(VO_DIR, 'lines', 'manifest.json')
     if not os.path.exists(man_path):
@@ -234,7 +237,7 @@ def cmd_voice(a):
 def cmd_script(a):
     """Regenerate the narration blocks in SCRIPT.md from scenes/narration.py."""
     import re
-    from scenes.narration import NARRATION
+    NARRATION = importlib.import_module(f'{SCENE_PKG}.narration').NARRATION
     path = os.path.join(HERE, 'SCRIPT.md')
     doc = open(path, encoding='utf-8').read()
     for sc in scenes():
@@ -277,7 +280,7 @@ def cmd_subtitles(a):
     pub = os.path.join(BUILD, 'publish')
     os.makedirs(pub, exist_ok=True)
     cues = cue_list()
-    base = os.path.join(pub, 'slot-otter-classic')
+    base = os.path.join(pub, OUT_NAME)
     with open(base + '.srt', 'w', encoding='utf-8') as f:
         for i, (t0, t1, txt) in enumerate(cues, 1):
             f.write(f'{i}\n{_ts(t0)} --> {_ts(t1)}\n{txt}\n\n')
@@ -745,14 +748,14 @@ def cmd_all(a):
             f.write(f"file '{os.path.abspath(o)}'\n")
     finals = []
     if not getattr(a, 'clean', False):
-        final = os.path.join(BUILD, f'slot-otter-classic{suffix}.mp4')
+        final = os.path.join(BUILD, f'{OUT_NAME}{suffix}.mp4')
         subprocess.check_call(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                                '-c', 'copy', '-movflags', '+faststart', final])
         finals.append(final)
     man = json.load(open(os.path.join(VO_DIR, 'lines', 'manifest.json')))
     wav = os.path.join(VO_DIR, 'narration.wav')
     mix_narration(man, wav)
-    final = os.path.join(BUILD, f'slot-otter-classic-voiceover{suffix}.mp4')
+    final = os.path.join(BUILD, f'{OUT_NAME}-voiceover{suffix}.mp4')
     subprocess.check_call(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                            '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
                            '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k',

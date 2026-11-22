@@ -9,8 +9,19 @@ FPS = 60
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOVIE = os.path.dirname(HERE)
 REPO = os.path.dirname(MOVIE)
-BUILD = os.path.join(MOVIE, 'build')
-PCB_FILE = os.path.join(REPO, 'pcb', 'release', 'isa-sdcard.kicad_pcb')
+# Which film: 'classic' (default) or 'forge' (OTTER_FILM=forge). Each film has its
+# own board, scene package, narration and build directory.
+FILM = os.environ.get('OTTER_FILM', 'classic')
+if FILM == 'forge':
+    BUILD = os.path.join(MOVIE, 'build', 'forge')
+    PCB_FILE = os.path.join(REPO, 'pcb', 'cpld', 'cpld.kicad_pcb')
+    SCENE_PKG = 'forge_scenes'
+    OUT_NAME = 'slot-otter-forge'
+else:
+    BUILD = os.path.join(MOVIE, 'build')
+    PCB_FILE = os.path.join(REPO, 'pcb', 'release', 'isa-sdcard.kicad_pcb')
+    SCENE_PKG = 'scenes'
+    OUT_NAME = 'slot-otter-classic'
 PLATE_PNG = os.path.join(BUILD, 'plate', 'plate.png')
 PLATE_JSON = os.path.join(BUILD, 'plate', 'plate.json')
 
