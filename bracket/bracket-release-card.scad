@@ -12,6 +12,15 @@
 
 $fn = 64;
 
+// Include the back ribs, screw-flange gusset, and card-mounting bosses.
+reinforcement = true;
+
+// Include the screw-flange gusset when reinforcement is enabled.
+flange_gusset = true;
+
+// Shorten the ribs at the chassis tab end by this many millimetres.
+rib_tab_setback = 0;
+
 eps = 0.01;
 
 // ---------------------------------------------------------------------------
@@ -78,7 +87,7 @@ lug_end_r   = 1.5;             // rounding of the prong back corners
 prong_a_x   = [-9.15, -7.15];  // outer prong
 prong_b_x   = [-5.45, -3.15];  // inner prong (merges into rib 1)
 prong_b_full = [false, true];  // outer 0.3 mm of the inner prong full height?
-boss_x      = [-11.15, -9.15]; // outer boss on prong A
+boss_x      = [prong_a_x[0] - 2, prong_a_x[0]]; // 2 mm projection from the outer prong
 boss_hole_fillet = 1;          // rounded entry of the hole on the boss face
 
 web_half_h  = 2.05;            // half height of the webs tying the lugs in
@@ -187,10 +196,11 @@ module plate() {
 }
 
 module ribs() {
+    tab_end_z = rib_z0 + rib_tab_setback;
     for (x0 = rib_x0)
         yz_extrude(x0, x0 + rib_w) polygon([
-            [-plate_t + eps, rib_z0 - (rib_depth - plate_t)],
-            [-rib_depth, rib_z0],
+            [-plate_t + eps, tab_end_z - (rib_depth - plate_t)],
+            [-rib_depth, tab_end_z],
             [-rib_depth, rib_z1],
             [-plate_t + eps, rib_z1 + (rib_depth - plate_t)],
         ]);
@@ -203,12 +213,13 @@ module sd_window() {
     translate([win_x0, -lug_depth, win_z0])
         cube([win_x1 - win_x0, lug_depth + 1, win_z1 - win_z0]);
     // Rib ends chamfered towards the window
-    yz_extrude(win_x0 - eps, win_x1 + eps) polygon([
-        [-plate_t + eps, win_z0],
-        [-rib_depth - eps, win_z0 - d - eps],
-        [-rib_depth - eps, win_z1 + d + eps],
-        [-plate_t + eps, win_z1],
-    ]);
+    if (reinforcement)
+        yz_extrude(win_x0 - eps, win_x1 + eps) polygon([
+            [-plate_t + eps, win_z0],
+            [-rib_depth - eps, win_z0 - d - eps],
+            [-rib_depth - eps, win_z1 + d + eps],
+            [-plate_t + eps, win_z1],
+        ]);
     // Lead-in in the skin-thick part
     hull() {
         translate([win_x0, -eps, win_z0]) cube([groove_x1 - win_x0, 2 * eps, win_z1 - win_z0]);
@@ -304,26 +315,29 @@ module boss(zc, r) {
     }
 }
 
-// Pivot hole through boss and both prongs, with a rounded entry.
+// Pivot hole through both prongs, with a rounded entry on the boss face.
 module lug_hole(zc) {
     f = boss_hole_fillet;
     rh = lug_hole_d / 2;
     translate([boss_x[0], lug_hole_y, zc]) rotate([0, 90, 0]) {
         translate([0, 0, -1]) cylinder(d = lug_hole_d, h = prong_b_x[1] - boss_x[0] + 2);
-        rotate_extrude() difference() {
-            translate([0, -1]) square([rh + f, f + 1]);
-            translate([rh + f, f]) circle(r = f);
-        }
+        if (reinforcement)
+            rotate_extrude() difference() {
+                translate([0, -1]) square([rh + f, f + 1]);
+                translate([rh + f, f]) circle(r = f);
+            }
     }
 }
 
 module lug(i) {
     zc = lug_z[i];
     prong(prong_a_x[0], prong_a_x[1], zc);
-    prong(groove_x1, prong_b_x[1], zc, -rib_depth + eps);
+    // Without the first rib, the inner prong reaches the plate directly.
+    prong(groove_x1, prong_b_x[1], zc, -(reinforcement ? rib_depth : plate_t) + eps);
     prong_b_step(zc, prong_b_full[i]);
     lug_web(zc);
-    boss(zc, boss_r[i]);
+    if (reinforcement)
+        boss(zc, boss_r[i]);
 }
 
 // ---------------------------------------------------------------------------
@@ -341,12 +355,12 @@ module flange() {
                 translate([top_x_right, slot_y - slot_r]) square([1, 2 * slot_r]);
             }
         }
-    // gusset under the flange
-    yz_extrude(gusset_x[0], gusset_x[1]) polygon([
-        [-eps, flange_z0 - gusset_size],
-        [gusset_size, flange_z0 + eps],
-        [-eps, flange_z0 + eps],
-    ]);
+    if (reinforcement && flange_gusset)
+        yz_extrude(gusset_x[0], gusset_x[1]) polygon([
+            [-eps, flange_z0 - gusset_size],
+            [gusset_size, flange_z0 + eps],
+            [-eps, flange_z0 + eps],
+        ]);
 }
 
 // Rounded outer edge of the fold between plate and flange.
@@ -371,10 +385,11 @@ module bracket() {
     difference() {
         union() {
             plate();
-            difference() {
-                ribs();
-                sd_window();
-            }
+            if (reinforcement)
+                difference() {
+                    ribs();
+                    sd_window();
+                }
             for (i = [0 : len(lug_z) - 1]) lug(i);
             flange();
         }
