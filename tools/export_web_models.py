@@ -13,12 +13,15 @@ import bpy
 from mathutils import Matrix, Vector
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pcb' / 'cpld'))
+from render_blender import plain_gold
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
-    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.is_shadow_catcher]
     materials = {s.material for o in meshes for s in o.material_slots if s.material}
     for mat in materials:
         if not mat.use_nodes:
@@ -27,6 +30,8 @@ def main():
         shader = nodes.get('Principled BSDF')
         if not shader:
             continue
+        if mat.get('finish') == 'ENIG gold':
+            plain_gold(mat)  # glTF keeps neither the pad studio nor the pattern
         for link in list(links):
             if link.to_node == shader and link.to_socket.name in {'Normal', 'Roughness'}:
                 links.remove(link)

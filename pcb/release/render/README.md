@@ -9,7 +9,10 @@ The DIP switch shows **330h**, with switches 1, 2, 5 and 6 ON and the others
 OFF, matching the default setup in the main README.
 Both mounting screws enter from the bottom/solder side and have full threaded
 shanks with rounded Nyloc-style nuts and nylon inserts on the top/component
-side, as in the Forge scene.
+side, as in the Forge scene. The lighting, gold, shadow and
+`Hero camera` are the Forge scene's studio; `pcb/cpld/update_studio.py`
+refreshes it. Render the hero view as described there, to
+`img/slot-otter-discrete-hero.png`.
 
 Render the saved scene from the repository root with Blender 4 or later:
 

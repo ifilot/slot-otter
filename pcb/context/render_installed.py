@@ -31,7 +31,11 @@ def apply_finish(card, motherboard):
     """
     materials = {s.material for o in card + motherboard if o.type == 'MESH'
                  for s in o.material_slots if s.material and s.material.use_nodes}
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cpld'))
+    from render_blender import plain_gold
     for mat in materials:
+        if mat.get('finish') == 'ENIG gold':
+            plain_gold(mat)  # the card's pad studio does not suit this lighting
         shader = mat.node_tree.nodes.get('Principled BSDF')
         if shader is None:
             continue
@@ -79,6 +83,9 @@ def main():
         parser.error('--prepare-only requires --scene')
     scene = bpy.context.scene
     bpy.context.preferences.filepaths.save_version = 0
+    # The card studio's ground would cut through the motherboard.
+    for obj in [o for o in scene.objects if o.type == 'MESH' and o.is_shadow_catcher]:
+        bpy.data.objects.remove(obj, do_unlink=True)
     card = [o for o in scene.objects if o.type == 'MESH']
     # Both saved card scenes share the ISA edge frame: PCB (135.5663, 79.1574) mm is
     # scene origin. ISA pad A1 is at PCB (155.302, 116.318) mm, A31 lies
@@ -183,7 +190,11 @@ def main():
     scene.render.image_settings.color_mode = 'RGBA'
     scene.render.film_transparent = True
     scene.world.use_nodes = True
-    background = scene.world.node_tree.nodes.get('Background')
+    # A plain sky, in place of the card studio's HDRI.
+    scene.world.node_tree.nodes.clear()
+    background = scene.world.node_tree.nodes.new('ShaderNodeBackground')
+    scene.world.node_tree.links.new(background.outputs[0], scene.world.node_tree.nodes.new(
+        'ShaderNodeOutputWorld').inputs['Surface'])
     background.inputs['Color'].default_value = (.68, .73, .8, 1)
     background.inputs['Strength'].default_value = .45
     scene.view_settings.view_transform = 'AgX'

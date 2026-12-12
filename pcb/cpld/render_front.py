@@ -25,7 +25,7 @@ def main():
     right = Vector((0, 0, 1)).cross(back).normalized()
     up = back.cross(right).normalized()
     points = [obj.matrix_world @ Vector(point)
-              for obj in scene.objects if obj.type == 'MESH'
+              for obj in scene.objects if obj.type == 'MESH' and not obj.is_shadow_catcher
               for point in obj.bound_box]
     xs = [point.dot(right) for point in points]
     ys = [point.dot(up) for point in points]

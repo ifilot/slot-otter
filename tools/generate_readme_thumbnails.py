@@ -12,6 +12,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDERS = (
+    'slot-otter-discrete-hero',
+    'slot-otter-cpld-rev1-hero',
     'slot-otter-discrete-blender',
     'slot-otter-cpld-rev1-blender',
     'slot-otter-discrete-front',

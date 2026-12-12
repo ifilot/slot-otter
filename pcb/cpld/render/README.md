@@ -2,13 +2,15 @@
 
 `slot-otter-cpld-rev1.blend` is an editable studio scene containing the Forge
 revision 1.0 PCB and component geometry, printed bracket, mounting screws, surface materials,
-camera and area lights. It is
-self-contained; the copper textures are packed into the scene, and rendering
-does not require external textures or HDR images.
+cameras and a photographic studio. It is
+self-contained; the copper textures are packed into the scene, and the only
+HDR image it uses is the studio HDRI that ships with Blender.
 The default orthographic camera looks straight down, with the ISA edge horizontal.
 A second camera, `SD socket rear camera`, looks toward the socket from outside
-the bracket and above the board.
-The PNG background is transparent; the scene has no floor plane.
+the bracket and above the board. A third, `Hero camera`, is a 100 mm lens
+from the front left with a slight depth of field.
+The PNG background is transparent apart from the shadow that the card casts
+on an invisible ground (a shadow catcher) under the screw heads.
 The DIP switch is posed at the default address **330h**: switches 1, 2, 5
 and 6 are ON; 3, 4, 7 and 8 are OFF. `set_dip_switches.py` applies this pose
 when rebuilding the scene, including the matching actuator recess surfaces.
@@ -31,6 +33,21 @@ copper from clearance areas beneath the green soldermask. Existing VRML mask
 openings, exposed pads and silk retain their geometry. This replaces the earlier
 segment-only approximation; no copper is added to or removed from the PCB.
 
+The studio lights the card like a product photograph: a large key softbox
+from the front left that casts real shadows, a cool fill and a rim light,
+and Blender's bundled studio HDRI, dim as light but brighter in glossy
+reflections. A softbox overhead appears only in the reflections of metal
+parts, so the tinned leads read as metal. The solder mask has a glossy
+coat, the moulded packages a fine matte texture.
+
+Gold pads and edge fingers do not reflect the scene's lights, which would wash
+a row of fingers out to near-white. Each gold surface glows with a small studio
+of its own, looked up along the reflected ray: a dim room, a softbox
+overhead and, for the hero view, a glint strip across the edge fingers. A faint pattern of plated gold varies its tone and gloss over a few
+millimetres, with a finer grain on top. The gold is more saturated than
+measured gold because the AgX view transform pales it. The web model and the
+installed views use plain metallic gold instead.
+
 Render the saved scene with Blender 4 or later:
 
 ```sh
@@ -51,7 +68,10 @@ blender --background pcb/cpld/render/slot-otter-cpld-rev1.blend \
 ```
 
 This view uses the release bracket and shows the SD socket from the external
-connector side. Both PNGs have transparent backgrounds.
+connector side.
+
+Render the perspective hero view in the same way, with `Hero camera` and
+`img/slot-otter-cpld-rev1-hero.png`. All PNGs have transparent backgrounds.
 
 The main README also includes a 2000 × 700 letterbox front view, facing the
 SD-card slot from slightly above. Generate it without changing the saved scene:
@@ -111,3 +131,11 @@ blender --background pcb/cpld/render/slot-otter-cpld-rev1.blend \
 
 For Classic, use `pcb/release/render/slot-otter-discrete.blend` as the input.
 This saves the scene in place, retaining the PCB, bracket, textures and cameras.
+
+To refresh just the studio (lights, world, shadow catcher, hero camera,
+surface finishes and gold), in the same way:
+
+```sh
+blender --background pcb/cpld/render/slot-otter-cpld-rev1.blend \
+  --python-exit-code 1 --python pcb/cpld/update_studio.py
+```

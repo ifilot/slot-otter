@@ -343,6 +343,334 @@ def copper_material(mat, directory, layer, low, high, center):
     print('Packed complete copper plot:',layer,image.size[:])
 
 
+# Gold pads and edge fingers. AgX pales gold, so the base color is more
+# saturated than measured gold. The pads light themselves from a studio of
+# their own, looked up along the reflected ray: a dim room and a softbox
+# overhead, as (azimuth from, to, elevation from, to, soft edge, brightness)
+# in degrees. A narrow strip where the hero camera's view mirrors off the
+# board puts a glint across part of the edge fingers in that view. The
+# scene's lights leave the gold out, so no near-white highlight washes a row
+# of fingers out.
+HERO_AZIMUTH, HERO_ELEVATION = math.radians(-32), math.radians(38)
+HERO_GLINT = math.degrees(math.atan2(math.cos(HERO_AZIMUTH), -math.sin(HERO_AZIMUTH)))
+GOLD = (.95, .60, .16)
+GOLD_GLOW = (.85, .50, .10)
+GOLD_ROOM = .25
+GOLD_SOFTBOXES = [(-360, 360, 62, 120, 10, 1.25),
+                  (HERO_GLINT - 7, HERO_GLINT - 1, 20, 70, 2.5, 2.4)]
+GOLD_COLLECTION = 'ENIG gold pads'
+LEGACY_GOLD = (.83, .59, .22)
+
+
+def is_gold(mat):
+    if mat is None or not mat.use_nodes:
+        return False
+    if mat.get('finish') == 'ENIG gold':
+        return True
+    shader = mat.node_tree.nodes.get('Principled BSDF')
+    return (shader is not None and shader.inputs['Metallic'].default_value >= 1 and
+            all(abs(c-g) < .005 for c, g in zip(shader.inputs['Base Color'].default_value, LEGACY_GOLD)))
+
+
+def plain_gold(mat):
+    """Back to plain metallic gold, for other lighting (the web model, the
+    installed views): no pad studio, no deposit pattern, the original color."""
+    shader = mat.node_tree.nodes.get('Principled BSDF')
+    for link in list(mat.node_tree.links):
+        if link.to_node == shader and link.to_socket.name in {
+                'Base Color', 'Roughness', 'Emission Color', 'Emission Strength'}:
+            mat.node_tree.links.remove(link)
+    shader.inputs['Base Color'].default_value = (*LEGACY_GOLD, 1)
+    shader.inputs['Roughness'].default_value = .24
+    shader.inputs['Emission Strength'].default_value = 0
+
+
+def gold_material(mat):
+    """Rebuild a gold material: studio glow and a faint deposited pattern."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    for node in list(nodes):
+        if node.type not in {'BSDF_PRINCIPLED', 'OUTPUT_MATERIAL', 'BEVEL'}:
+            nodes.remove(node)
+    shader = nodes.get('Principled BSDF')
+    bevel = next((n for n in nodes if n.type == 'BEVEL'), None)
+
+    def math(op, a, b=None):
+        n = nodes.new('ShaderNodeMath')
+        n.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            elif v is not None:
+                links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def window(value, soft):
+        n = nodes.new('ShaderNodeMapRange')
+        n.interpolation_type = 'SMOOTHSTEP'
+        links.new(value, n.inputs['Value'])
+        n.inputs['From Min'].default_value, n.inputs['From Max'].default_value = -soft/2, soft/2
+        return n.outputs['Result']
+
+    def noise(scale, detail):
+        n = nodes.new('ShaderNodeTexNoise')
+        n.inputs['Scale'].default_value = scale
+        n.inputs['Detail'].default_value = detail
+        links.new(position, n.inputs['Vector'])
+        return n.outputs['Fac']
+
+    def spread(value, low, high):
+        # Noise sits around 0.5; .3-.7 covers nearly all of it.
+        n = nodes.new('ShaderNodeMapRange')
+        links.new(value, n.inputs['Value'])
+        n.inputs['From Min'].default_value, n.inputs['From Max'].default_value = .3, .7
+        n.inputs['To Min'].default_value, n.inputs['To Max'].default_value = low, high
+        return n.outputs['Result']
+
+    # World position, in metres, so neighbouring fingers differ.
+    position = nodes.new('ShaderNodeNewGeometry').outputs['Position']
+    # Plated gold is not a mirror: a soft mottle of a few millimetres in
+    # tone and gloss, a finer speckle, and a grain that roughens the surface.
+    deposit = math('ADD', math('MULTIPLY', noise(450, 3), .7), math('MULTIPLY', noise(3200, 2), .3))
+    tone = nodes.new('ShaderNodeMix')
+    tone.data_type = 'RGBA'
+    links.new(spread(deposit, 0, 1), tone.inputs['Factor'])
+    tone.inputs['A'].default_value = (*(c*.93 for c in GOLD), 1)
+    tone.inputs['B'].default_value = (*(min(1, c*1.05) for c in GOLD), 1)
+    links.new(tone.outputs['Result'], shader.inputs['Base Color'])
+    shader.inputs['Base Color'].default_value = (*GOLD, 1)
+    shader.inputs['Metallic'].default_value = 1
+    links.new(spread(deposit, .28, .18), shader.inputs['Roughness'])
+    shader.inputs['Roughness'].default_value = .22
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = .06
+    bump.inputs['Distance'].default_value = .00001
+    links.new(noise(14000, 2), bump.inputs['Height'])
+    if bevel:
+        links.new(bevel.outputs['Normal'], bump.inputs['Normal'])
+    links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+
+    xyz = nodes.new('ShaderNodeSeparateXYZ')
+    links.new(nodes.new('ShaderNodeTexCoord').outputs['Reflection'], xyz.inputs[0])
+    elevation = math('DEGREES', math('ARCSINE', xyz.outputs['Z']))
+    azimuth = math('DEGREES', math('ARCTAN2', xyz.outputs['Y'], xyz.outputs['X']))
+    studio = GOLD_ROOM
+    for a0, a1, e0, e1, soft, power in GOLD_SOFTBOXES:
+        box = power
+        for value in (math('SUBTRACT', azimuth, a0), math('SUBTRACT', a1, azimuth),
+                      math('SUBTRACT', elevation, e0), math('SUBTRACT', e1, elevation)):
+            box = math('MULTIPLY', box, window(value, soft))
+        studio = math('ADD', studio, box)
+    links.new(math('MULTIPLY', math('MULTIPLY', studio, .35), spread(deposit, .9, 1.1)),
+              shader.inputs['Emission Strength'])
+    shader.inputs['Emission Color'].default_value = (*GOLD_GLOW, 1)
+    mat['finish'] = 'ENIG gold'
+
+
+def apply_gold_finish(scene):
+    """Give every gold material the gold finish and keep the scene's lights
+    off the objects that use it. Safe to run again on a finished scene."""
+    gold = [m for m in bpy.data.materials if is_gold(m)]
+    for mat in gold:
+        gold_material(mat)
+    pads = bpy.data.collections.get(GOLD_COLLECTION) or bpy.data.collections.new(GOLD_COLLECTION)
+    for obj in list(pads.objects):
+        pads.objects.unlink(obj)
+    for obj in scene.objects:
+        if obj.type == 'MESH' and any(s.material in gold for s in obj.material_slots):
+            pads.objects.link(obj)
+    for light in (o for o in scene.objects if o.type == 'LIGHT'):
+        linking = light.light_linking
+        if linking.receiver_collection not in (None, pads):
+            raise RuntimeError(f'{light.name} already has light linking')
+        linking.receiver_collection = pads
+        for item in pads.collection_objects:
+            item.light_linking.link_state = 'EXCLUDE'
+    print('Gold finish:', len(gold), 'materials,', len(pads.objects), 'objects')
+
+
+# The photographic studio: a key, fill and rim light that cast real shadows,
+# Blender's bundled studio HDRI (dim as light, brighter in glossy
+# reflections), a softbox seen only in the metal parts, a shadow on the
+# ground and a perspective hero camera. Area lights as (name, position,
+# watts, size, color).
+STUDIO_LIGHTS = [
+    ('Key softbox', (-.36, -.26, .58), 8, .35, (1, 1, 1)),
+    ('Fill', (.48, -.13, .32), 1.6, .55, (.92, .95, 1)),
+    ('Rim', (.45, .42, .15), 2.4, .2, (1, .97, .92)),
+]
+REFLECTION_SOFTBOX = 'Metal reflection softbox'
+METAL_COLLECTION = 'Metal parts'
+SHADOW_CATCHER = 'Studio shadow catcher'
+HERO_CAMERA = 'Hero camera'
+DIP_RED = (.30, .010, .007)  # the switch body; brighter reads as salmon
+
+
+def studio_world(scene):
+    scene.world.use_nodes = True
+    tree = scene.world.node_tree
+    tree.nodes.clear()
+    output = tree.nodes.new('ShaderNodeOutputWorld')
+    hdri = tree.nodes.new('ShaderNodeTexEnvironment')
+    path = Path(bpy.utils.system_resource('DATAFILES')) / 'studiolights' / 'world' / 'studio.exr'
+    hdri.image = bpy.data.images.load(str(path), check_existing=True)
+    tree.links.new(tree.nodes.new('ShaderNodeTexCoord').outputs['Generated'], hdri.inputs['Vector'])
+    dim, bright = tree.nodes.new('ShaderNodeBackground'), tree.nodes.new('ShaderNodeBackground')
+    dim.name, bright.name = 'Background', 'Glossy background'
+    dim.inputs['Strength'].default_value, bright.inputs['Strength'].default_value = .25, 1.2
+    for node in (dim, bright):
+        tree.links.new(hdri.outputs['Color'], node.inputs['Color'])
+    glossy = tree.nodes.new('ShaderNodeMixShader')
+    tree.links.new(tree.nodes.new('ShaderNodeLightPath').outputs['Is Glossy Ray'], glossy.inputs[0])
+    tree.links.new(dim.outputs[0], glossy.inputs[1])
+    tree.links.new(bright.outputs[0], glossy.inputs[2])
+    tree.links.new(glossy.outputs[0], output.inputs['Surface'])
+
+
+def studio_light(scene, name, location, energy, size, color):
+    data = bpy.data.lights.new(name, 'AREA')
+    data.energy, data.size, data.color = energy, size, color
+    obj = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(obj)
+    obj.location = location
+    look_at(obj, (0, 0, 0))
+    return obj
+
+
+def studio_materials():
+    """Surface finishes that read under directional light: a glossier mask,
+    matte moulded packages, tinned leads with a faint texture. Returns the
+    metal materials that see the reflection softbox."""
+    metal = set()
+    for mat in bpy.data.materials:
+        shader = mat.node_tree.nodes.get('Principled BSDF') if mat.use_nodes else None
+        if shader is None or is_gold(mat):
+            continue
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        for node in [n for n in nodes if n.label == 'studio']:
+            nodes.remove(node)
+        bevel = next((n for n in nodes if n.type == 'BEVEL'), None)
+        if bevel and not shader.inputs['Normal'].is_linked:
+            links.new(bevel.outputs['Normal'], shader.inputs['Normal'])
+
+        def texture(scale, strength, distance=.00002):
+            noise = nodes.new('ShaderNodeTexNoise')
+            noise.inputs['Scale'].default_value, noise.inputs['Detail'].default_value = scale, 6
+            position = nodes.new('ShaderNodeNewGeometry')
+            links.new(position.outputs['Position'], noise.inputs['Vector'])
+            bump = nodes.new('ShaderNodeBump')
+            bump.inputs['Strength'].default_value, bump.inputs['Distance'].default_value = strength, distance
+            links.new(noise.outputs['Fac'], bump.inputs['Height'])
+            if shader.inputs['Normal'].is_linked:
+                links.new(shader.inputs['Normal'].links[0].from_socket, bump.inputs['Normal'])
+            links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+            for node in (noise, position, bump):
+                node.label = 'studio'
+
+        name = mat.name.lower()
+        rgb = shader.inputs['Base Color'].default_value[:3]
+        metallic = shader.inputs['Metallic'].default_value
+        if name.startswith('pcb material (0.0784, 0.2, 0.1412)'):  # solder mask
+            shader.inputs['Coat Weight'].default_value = .6
+            shader.inputs['Coat Roughness'].default_value = .12
+        elif name.startswith('pcb material (0.137, 0.402, 0.727)'):  # DIP switch
+            shader.inputs['Base Color'].default_value = (*DIP_RED, 1)
+        elif 'bracket' in name:
+            texture(1500, .08, .00005)
+        elif 'mounting hardware' in name:
+            metal.add(mat)
+        elif metallic > .85:  # tinned leads, shields, terminals
+            shader.inputs['Metallic'].default_value = 1
+            shader.inputs['Roughness'].default_value = .2
+            texture(4000, .05)
+            metal.add(mat)
+        elif max(rgb) < .05:  # moulded epoxy packages
+            shader.inputs['Roughness'].default_value = .5
+            texture(9000, .25)
+        elif name == 'pcb material (0.0, 0.0, 0.0)':  # FR4 at the board edge
+            texture(6000, .3)
+    return metal
+
+
+def hero_camera(scene, meshes):
+    """A 100 mm lens from the front left, fitted to the assembly."""
+    from bpy_extras.object_utils import world_to_camera_view
+    old = bpy.data.objects.get(HERO_CAMERA)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    data = bpy.data.cameras.new(HERO_CAMERA)
+    camera = bpy.data.objects.new(HERO_CAMERA, data)
+    scene.collection.objects.link(camera)
+    data.lens, data.clip_start = 100, .001
+    data.dof.use_dof, data.dof.aperture_fstop = True, 16
+    direction = (Vector((math.sin(HERO_AZIMUTH), -math.cos(HERO_AZIMUTH), 0)) * math.cos(HERO_ELEVATION)
+                 + Vector((0, 0, math.sin(HERO_ELEVATION))))
+    camera.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
+    target = Vector((0, 0, .0016))  # the component side of the board
+    points = [o.matrix_world @ Vector(p) for o in meshes for p in o.bound_box]
+    active, scene.camera = scene.camera, camera
+    margin = .05
+
+    def frame():
+        bpy.context.view_layer.update()
+        view = [world_to_camera_view(scene, camera, p) for p in points]
+        return min(v.x for v in view), max(v.x for v in view), min(v.y for v in view), max(v.y for v in view)
+
+    for _ in range(2):
+        near, far = .05, 5.0
+        for _ in range(24):
+            distance = (near + far) / 2
+            camera.location = target + direction * distance
+            x0, x1, y0, y1 = frame()
+            fits = x0 >= margin and x1 <= 1 - margin and y0 >= margin and y1 <= 1 - margin
+            near, far = (near, distance) if fits else (distance, far)
+        camera.location = target + direction * far
+        x0, x1, y0, y1 = frame()
+        data.shift_x += (x0 + x1) / 2 - .5
+        data.shift_y += ((y0 + y1) / 2 - .5) * scene.render.resolution_y / scene.render.resolution_x
+    data.dof.focus_distance = far
+    scene.camera = active
+    return camera
+
+
+def apply_studio(scene):
+    """Light the saved card like a product photograph. Replaces every light,
+    the world, the shadow catcher and the hero camera, and refreshes the
+    surface finishes and the gold. Safe to run again on a finished scene."""
+    for obj in [o for o in scene.objects if o.type == 'LIGHT' or o.is_shadow_catcher]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    meshes = [o for o in scene.objects if o.type == 'MESH']
+    studio_world(scene)
+    for light in STUDIO_LIGHTS:
+        studio_light(scene, *light)
+    metal = studio_materials()
+    apply_gold_finish(scene)
+    # Added after the gold, which keeps the other lights off the pads.
+    parts = bpy.data.collections.get(METAL_COLLECTION) or bpy.data.collections.new(METAL_COLLECTION)
+    for obj in list(parts.objects):
+        parts.objects.unlink(obj)
+    for obj in meshes:
+        if any(s.material in metal for s in obj.material_slots):
+            parts.objects.link(obj)
+    softbox = studio_light(scene, REFLECTION_SOFTBOX, (0, -.05, .45), 1.8, .6, (1, 1, 1))
+    for flag in ('visible_camera', 'visible_diffuse', 'visible_transmission', 'visible_volume_scatter'):
+        setattr(softbox, flag, False)
+    softbox.light_linking.receiver_collection = parts
+    low, _ = bounds(meshes)
+    mesh = bpy.data.meshes.new(SHADOW_CATCHER)
+    mesh.from_pydata([(-1.5, -1.5, 0), (1.5, -1.5, 0), (1.5, 1.5, 0), (-1.5, 1.5, 0)], [], [(0, 1, 2, 3)])
+    ground = bpy.data.objects.new(SHADOW_CATCHER, mesh)
+    scene.collection.objects.link(ground)
+    ground.location.z = low.z - .0002  # under the screw heads
+    ground.is_shadow_catcher = True
+    hero_camera(scene, meshes)
+    print('Studio:', len(parts.objects), 'metal parts; ground at', round(ground.location.z * 1000, 2), 'mm')
+
+
+def card_meshes(scene):
+    """The card's meshes, without the studio's shadow catcher."""
+    return [o for o in scene.objects if o.type == 'MESH' and not o.is_shadow_catcher]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', required=True, type=Path)
@@ -470,23 +798,8 @@ def main():
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
     scene.render.film_transparent = True
-    scene.world.use_nodes = True
-    background = scene.world.node_tree.nodes.get('Background')
-    background.inputs['Color'].default_value = (0.68, 0.73, 0.8, 1)
-    background.inputs['Strength'].default_value = 0.35
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'AgX - Medium High Contrast'
-
-    def area(name, location, energy, size, color):
-        data = bpy.data.lights.new(name, 'AREA')
-        data.energy, data.shape, data.size, data.color = energy, 'DISK', size, color
-        obj = bpy.data.objects.new(name, data)
-        scene.collection.objects.link(obj)
-        obj.location = location
-        look_at(obj, (0, 0, 0))
-    area('Large softbox', (-0.10, -0.06, 0.20), 0.12, 0.18, (1.0, 0.91, 0.82))
-    area('Cool fill', (0.12, 0.04, 0.16), 0.07, 0.13, (0.80, 0.9, 1.0))
-    area('Top rim', (-0.02, 0.16, 0.13), 0.09, 0.1, (1.0, 0.97, 0.90))
 
     data = bpy.data.cameras.new('Upright product camera')
     camera = bpy.data.objects.new('Upright product camera', data)
@@ -502,6 +815,7 @@ def main():
     scene.unit_settings.system = 'METRIC'
     scene.render.filepath = str(args.output.resolve())
     set_default_address()
+    apply_studio(scene)
     if args.prepare_only:
         scene.render.filepath = '//' + os.path.relpath(args.output.resolve(), args.scene.parent.resolve())
         bpy.ops.wm.save_as_mainfile(filepath=str(args.scene.resolve()), compress=True)

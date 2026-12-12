@@ -47,7 +47,8 @@ def edge_bbox(path):
 def board_mesh_bbox():
     best = None
     for o in bpy.data.objects:
-        if o.type != 'MESH' or 'bracket' in o.name.lower() or o.hide_render:
+        if (o.type != 'MESH' or 'bracket' in o.name.lower() or o.hide_render
+                or o.is_shadow_catcher):
             continue
         bb = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]
         mn = [min(v[i] for v in bb) for i in range(3)]
