@@ -34,3 +34,10 @@ pcb/context/*.blend
 pcb/context/*.blend[0-9]
 # KiCad 10 local history snapshots (own git repo per project folder).
 .history/
+*.kicad_prl
+/pcb/cpld/routing-study/
+
+# Keep individual README screenshots, skip the generator's review files.
+/img/driver-drafts/overview.png
+/img/driver-drafts/metadata.json
+/img/driver-drafts/*.txt
