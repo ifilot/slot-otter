@@ -1,0 +1,97 @@
+\section{De SD-kaart klaarmaken}
+\label{sec:kaart}
+
+\begin{letop}
+Gebruik een micro-SD-kaart van het type \textbf{SDHC} of \textbf{SDXC} (4\,GB of groter).
+Oude kaarten van 2\,GB en kleiner werken niet. Het type staat op de kaart.
+\end{letop}
+
+\subsection{De kant-en-klare schijf}
+Het makkelijkst is een kant-en-klare lege schijf op de SD-kaart schrijven. Dat
+doet u op een moderne pc. Er zijn er twee; neem bij voorkeur de eerste:
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{@{}>{\ttfamily\footnotesize}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\normalfont\small\textbf{Bestand} & \textbf{Eigenschappen} \\
+\midrule
+OTTERSD-FAT16-500MiB.zip & \textbf{aanbevolen}: schrijft sneller \\
+OTTERSD-FAT32-500MiB.zip & kleine bestanden nemen minder ruimte in \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\downloadvak{ifilot/slot-otter/releases}{github.com/ifilot/}{slot-otter/releases}
+
+\begin{stappen}
+  \item Download het \bestand{.zip}-bestand en pak het uit. U krijgt een
+        bestand dat eindigt op \bestand{.IMG}.
+  \item Steek de micro-SD-kaart in de kaartlezer.
+  \item Schrijf het \bestand{.IMG}-bestand op de \textbf{hele} kaart met een
+        programma voor schijfkopieën, zoals balenaEtcher of Win32 Disk Imager.
+\end{stappen}
+
+\begin{letop}
+Alles op de gekozen schijf wordt gewist. Kijk goed of u de SD-kaart kiest en
+niet een andere schijf.
+\end{letop}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\columnwidth}{@{}c@{\hspace{3mm}}>{\raggedright\arraybackslash}X@{}}
+\goed & het \bestand{.IMG}-bestand met een programma op de hele kaart
+        schrijven \\
+\fout & het \bestand{.IMG}-bestand als gewoon bestand naar de kaart
+        slepen \\
+\fout & de kaart daarna nog eens formatteren \\
+\end{tabularx}
+\end{center}
+
+De schijf is 500\,MiB groot. Heeft de kaart meer ruimte, dan blijft de rest
+ongebruikt.
+
+\subsubsection{Een andere kaart gebruiken}
+Een kaart die al als FAT16 of FAT32 is geformatteerd, op een gewone
+MBR-partitie, werkt ook. FAT12, exFAT, GPT en uitgebreide partities werken niet.
+Kaarten groter dan 32\,GB zijn meestal als exFAT geformatteerd; gebruik daarvoor
+de kant-en-klare schijf.
+
+\subsection{Bestanden op de kaart zetten}
+Kopieer de bestanden met uw moderne pc naar de kaart, in mappen naar keuze.
+MS-DOS kent alleen korte namen: hoogstens \textbf{acht} tekens, een punt en
+hoogstens \textbf{drie} tekens, zoals \bestand{DUNE2.EXE}. Een langere naam
+ziet u in DOS ingekort, bijvoorbeeld als \bestand{VAKANT\textasciitilde 1.TXT}.
+
+Verwijder de kaart daarna veilig: kies in Windows eerst \textbf{Uitwerpen}.
+
+\subsection{De SD-kaart insteken}
+\label{sec:sdinsteken}
+
+\begin{figure}[H]
+\centering
+\begin{tekening}{0.60\columnwidth}{renders/\bord-sd-los}
+  \draw[pijl, line width=2pt, shorten <=1.4mm, shorten >=1.8mm] (punt) -- (sd);
+  \kader
+\end{tekening}
+\caption{Het bedrukte etiket wijst naar de onderdelenkant van de insteekkaart,
+de contactjes naar de printplaat.}
+\label{fig:sdinsteken}
+\end{figure}
+
+\begin{stappen}
+  \item Houd de micro-SD-kaart met de \textbf{contactjes naar voren}, naar de
+        computer toe.
+  \item Draai het \textbf{etiket naar de onderdelenkant} van de Slot-otter. Ligt
+        de computer plat en kijkt u tegen de achterkant, dan wijst het etiket
+        naar links.
+  \item Schuif de kaart in de sleuf en duw hem met uw vinger aan tot hij
+        \textbf{klikt}.
+  \item Om de kaart uit te nemen: duw hem nog een keer in tot hij klikt. Hij
+        springt een stukje naar buiten. Lees eerst \cref{sec:wisselen}.
+\end{stappen}
+
+\begin{letop}
+Duw nooit met kracht. Gaat de kaart niet ver genoeg naar binnen, dan zit hij
+waarschijnlijk andersom.
+\end{letop}

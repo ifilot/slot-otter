@@ -1,0 +1,132 @@
+\section{Dagelijks gebruik}
+\label{sec:gebruik}
+
+Schijf \opdracht{S:} werkt als elke andere schijf: \opdracht{DIR},
+\opdracht{COPY}, \opdracht{XCOPY}, mappen maken en programma's starten gaan zoals
+u gewend bent. Eén ding is anders: de kaart kan eruit. Daarom meldt u hem
+steeds \emph{aan} en \emph{af}. Bladert u liever dan dat u typt, lees dan ook
+\cref{sec:nightwatch}.
+
+De opdrachten hieronder gaan ervan uit dat u in de map van OTTERSD staat:
+
+\begin{dosregel}
+C:\\
+CD \textbackslash OTTERSD
+\end{dosregel}
+
+\subsection{De SD-kaart wisselen}
+\label{sec:wisselen}
+
+\begin{center}
+\begin{tikzpicture}[x=1mm, y=1mm,
+  blok/.style={draw, line width=0.9pt, minimum height=9mm, inner xsep=2mm,
+               font=\ttfamily\bfseries\small}]
+  \node[blok] (a) at (0,0) {/UNMOUNT};
+  \node[inner sep=0pt] (b) at (30,0) {\begin{tekening}{24mm}{renders/\bord-sd-los}
+     \draw[{Triangle[length=1.3mm, width=1.7mm]}-{Triangle[length=1.3mm, width=1.7mm]},
+           line width=0.9pt, shorten <=0.7mm, shorten >=0.5mm] (sd) -- (punt);
+     \end{tekening}};
+  \node[blok] (c) at (59,0) {/MOUNT};
+  \draw[pijl, shorten >=1mm] (a) -- (b); \draw[pijl] (b) -- (c);
+\end{tikzpicture}
+\end{center}
+
+\begin{stappen}
+  \item Sluit alle programma's en bestanden die op \opdracht{S:} staan.
+        Ga terug naar een andere schijf, zoals \opdracht{C:}.
+  \item Typ \opdracht{OTTERSD /UNMOUNT} en wacht op de melding
+        \scherm{card may be removed}.
+  \item Wissel de kaart.
+  \item Typ \opdracht{OTTERSD /MOUNT} en wacht tot de kaart is
+        aangemeld.
+\end{stappen}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\columnwidth]{img/scherm-afmelden}\par\vspace{1.5mm}
+\includegraphics[width=0.86\columnwidth]{img/scherm-aanmelden}
+\caption{Boven het afmelden, onder het aanmelden.}
+\label{fig:wisselen}
+\end{figure}
+
+Doe dit ook als u \emph{dezelfde} kaart weer insteekt, bijvoorbeeld nadat u er
+op een moderne pc bestanden op heeft gezet.
+
+\begin{letop}
+Neem de kaart nooit uit zonder af te melden, en ook niet als
+\opdracht{/UNMOUNT} een fout meldt. Bestanden kunnen anders beschadigd
+raken. Los eerst de fout op (\cref{sec:problemen}).
+\end{letop}
+
+\subsection{De computer uitzetten}
+\label{sec:uitzetten}
+Heeft u OTTERSD met \opdracht{/RW} geladen, meld de kaart dan af voordat u de
+computer uitzet of opnieuw opstart.
+
+\begin{center}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \node at (0,0) {\goed};
+  \node[draw, line width=0.9pt, inner sep=1.6mm, font=\ttfamily\bfseries\footnotesize] (g) at (22,0)
+    {OTTERSD /UNMOUNT};
+  \draw[pijl] (g.east) -- ++(8,0);
+  \begin{scope}[shift={(56,0)}]\pictoaanuit\end{scope}
+  \node at (0,-11) {\fout};
+  \begin{scope}[shift={(56,-11)}]\pictoaanuit\end{scope}
+  \draw[pijl] (5.5,-11) -- (50.5,-11);
+\end{tikzpicture}
+\end{center}
+
+Bent u het vergeten, dan weigert OTTERSD de kaart de volgende keer. Zie
+\cref{sec:recover}.
+
+\subsection{Geheugen vrijmaken}
+Sommige spellen hebben al het gewone geheugen nodig. U kunt OTTERSD uit het
+geheugen halen zonder opnieuw op te starten. Sluit programma's op \opdracht{S:}, ga
+naar \opdracht{C:} en typ:
+
+\begin{dosregel}
+OTTERSD /UNLOAD
+\end{dosregel}
+
+Dat maakt ongeveer 40\,KiB vrij. Schijf \opdracht{S:} verdwijnt; start het spel
+dus vanaf de harde schijf. Met de opdracht uit \cref{sec:laden} komt de SD-kaart
+terug.
+
+\subsection{Alleen lezen}
+Laadt u OTTERSD met \opdracht{/RO}, of zonder \opdracht{/RW}, dan kan niets op de
+kaart veranderen. Dat is handig voor een kaart met een verzameling die u
+wilt beschermen. Om te wisselen haalt u OTTERSD eerst weg met
+\opdracht{/UNLOAD} en laadt u het opnieuw.
+
+\subsection{Alle opdrachten}
+\label{sec:opdrachten}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{@{}>{\ttfamily\footnotesize}p{25mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Als OTTERSD al geladen is}} \\
+\midrule
+/UNMOUNT & meld de kaart af \\
+/MOUNT   & meld de kaart aan \\
+/STATUS  & toon de toestand en de laatste fout \\
+/UNLOAD  & haal OTTERSD uit het geheugen \\
+/MOUNT /RECOVER & meld een kaart aan die niet is afgemeld (\cref{sec:recover}) \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Bij het laden}} \\
+\midrule
+/DRIVE:\var{x}  & letter van de SD-kaart (verplicht) \\
+/PORT:\var{hhh} & adres; zonder deze optie 330 \\
+/RW, /RO & lezen en schrijven, of alleen lezen \\
+/RECOVER & met \texttt{/RW}: als bij \texttt{/MOUNT /RECOVER} \\
+/FAT16, /FAT32 & sta alleen dit bestandssysteem toe \\
+/SKIPFATCHECK & met \texttt{/RW}: sneller aanmelden, met minder controle vooraf \\
+/NOVERIFY & met \texttt{/RW}: sneller schrijven, zonder teruglezen \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{tip}
+Met \opdracht{/RW} leest OTTERSD elk geschreven blok terug om het te controleren.
+Met \opdracht{/NOVERIFY} vervalt die controle en kunnen schrijffouten onopgemerkt
+blijven. Gebruik deze optie liever niet voor bestanden die u wilt bewaren.
+\end{tip}

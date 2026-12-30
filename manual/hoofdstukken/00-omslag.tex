@@ -1,0 +1,105 @@
+% Omslag: een pagina over de volle breedte
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{-6mm}
+\begin{minipage}[b]{0.76\textwidth}
+\raggedright
+ {\dunletter\fontsize{30}{32}\selectfont SD-KAART VOOR DOS}\\[1mm]
+ {\kopletter\bfseries\fontsize{56}{56}\selectfont SLOT-OTTER}\\[2mm]
+ {\dunletter\fontsize{30}{32}\selectfont \MakeUppercase{\uitvoering}}\par
+\end{minipage}\hfill
+\begin{minipage}[b]{0.22\textwidth}
+\raggedleft
+\ifforge\includegraphics[width=38mm]{../logo/slot-otter-logo-v2}%
+\else\includegraphics[width=32mm]{../logo/slot-otter-logo-v1}\fi
+\end{minipage}
+\vspace{4mm}
+
+\rule{\textwidth}{1.2pt}\\[1mm]
+{\large IBM PC, XT, AT en \textbf{compatibel}\hfill \textbf{8-bit ISA}}
+
+\vfill
+\begin{center}
+\includegraphics[width=0.94\textwidth]{img/renders/\bord-omslag}
+\end{center}
+\vfill
+
+{\small Een micro-SD-kaart als gewone schijf in MS-DOS, met het
+stuurprogramma OTTERSD \stuurversie\par}
+
+\vspace{6mm}
+\rule{\textwidth}{1.2pt}\\[1mm]
+{\kopletter\Large Handleiding}\hfill{\large Nederlands\enspace·\enspace versie \versie}
+\end{titlepage}
+
+% binnenzijde: snelstart in zes vakken
+\onecolumn
+\markboth{Snelstart}{}
+\phantomsection\label{sec:snelstart}
+{\kopletter\Large Snelstart}\hfill{\small de uitleg bij elke stap staat in het
+hoofdstuk tussen haakjes\par}
+\vspace{2mm}
+
+\noindent
+\begin{vak}{1}{Stel het adres in: \textbf{330h} (\cref{sec:adres})}
+  \begin{tekening}{55mm}{renders/\bord-kaart-3d}
+    \draw[line width=1.1pt] (SW1) circle[radius=7.5mm];
+    \node[inner sep=0pt] (dip) at (0.34,-0.17) {\dip[1.1]{11001100}};
+    \draw[line width=0.8pt] ($(SW1)+(210:7.5mm)$) -- (dip.north west)
+      ($(SW1)+(-30:7.5mm)$) -- (dip.north east);
+  \end{tekening}
+\end{vak}\hfill
+\begin{vak}{2}{Computer \textbf{uit}, stekker los. Steek de kaart in een ISA-sleuf (\cref{sec:insteken})}
+  \begin{tikzpicture}[x=1mm, y=1mm]
+    \pictoaanuit
+    \node[font=\kopletter\small, anchor=west] at (3.4,0) {UIT};
+    \begin{scope}[shift={(6,-13)}, scale=0.95]\pictostekker\end{scope}
+  \end{tikzpicture}\hspace{3mm}%
+  \begin{tekening}{42mm}{renders/\bord-insteken}
+    \draw[pijl, line width=2pt, shorten <=1mm, shorten >=1mm] (onder) -- (sleuf);
+    \kader
+  \end{tekening}
+\end{vak}
+
+\vspace{4mm}\noindent
+\begin{vak}{3}{Schroef de beugel vast en sluit de kast (\cref{sec:vastzetten})}
+  \begin{tekening}{46mm}{renders/\bord-vast}
+    \schroefpijl{(0.80,0.83)}{7.5mm}
+    \kader
+  \end{tekening}
+\end{vak}\hfill
+\begin{vak}{4}{Schrijf op een moderne pc \bestand{OTTERSD-FAT16-500MiB} op de SD-kaart (\cref{sec:kaart})}
+  \begin{tekening}{58mm}{renders/algemeen-pc}
+    \draw[pijl, line width=1.6pt] ($(kaart)+(5mm,15mm)$) to[bend left=25] ($(kaart)+(1mm,4mm)$);
+    \node[font=\sffamily\bfseries\footnotesize, anchor=south] at ($(kaart)+(5mm,15.5mm)$) {.IMG};
+  \end{tekening}\par\vspace{0.5mm}
+  {\footnotesize\goed~\textbf{SDHC} of \textbf{SDXC}, vanaf 4\,GB\hspace{6mm}\fout~2\,GB of kleiner}
+\end{vak}
+
+\vspace{4mm}\noindent
+\begin{vak}{5}{Steek de SD-kaart in de sleuf aan de achterkant, tot hij klikt (\cref{sec:sdinsteken})}
+  \begin{tekening}{42mm}{renders/\bord-sd-insteken}
+    \draw[pijl, line width=2pt, shorten <=3.6mm, shorten >=1.4mm] (kaart) -- (sd);
+    \kader
+  \end{tekening}
+\end{vak}\hfill
+\begin{vak}{6}{Zet \bestand{LASTDRIVE=S} in \bestand{CONFIG.SYS}, start opnieuw op en laad OTTERSD (\cref{sec:stuurprogramma})}
+  \begin{tekening}{50mm}{renders/algemeen-xt}
+  \end{tekening}\par\vspace{1mm}
+  {\footnotesize\bfseries\ttfamily OTTERSD /DRIVE:S /PORT:330 /RW}
+\end{vak}
+
+\vspace{4mm}
+\begin{letop}
+Typ altijd eerst \opdracht{OTTERSD /UNMOUNT} voordat u de SD-kaart uitneemt of
+de computer uitzet (\cref{sec:wisselen,sec:uitzetten}).
+\end{letop}
+\twocolumn
+
+\tekstgrootte{\letter}
+% inhoud
+{\small
+\renewcommand\contentsname{Inhoud}
+\setcounter{tocdepth}{1}
+\tableofcontents\thispagestyle{fancy}}
+\vspace{2mm}

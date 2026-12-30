@@ -1,0 +1,80 @@
+\section{Problemen oplossen}
+\label{sec:problemen}
+\raggedright
+
+\newcommand\probleem[1]{\needspace{4\baselineskip}\subsubsection*{#1}}
+
+De meldingen van OTTERSD zijn in het Engels. Typ \opdracht{OTTERSD /STATUS} voor
+de toestand van de schijf en de laatste fout.
+
+\probleem{De computer start niet of doet vreemd}
+Zet de computer uit en trek de stekker eruit. Controleer of de kaart recht
+en helemaal in de sleuf zit. Helpt dat niet, kies dan een ander adres
+(\cref{sec:adres}): een andere kaart gebruikt misschien dezelfde poorten.
+
+\probleem{\scherm{Drive offline} of \scherm{Cannot mount card}}
+OTTERSD vindt geen bruikbare kaart. Controleer op volgorde:
+\begin{itemize}
+  \item zit de SD-kaart erin en is hij vastgeklikt?
+  \item is het adres achter \opdracht{/PORT:} gelijk aan de stand van SW1?
+  \item is het een SDHC- of SDXC-kaart? Kaarten van 2\,GB en kleiner werken
+        niet;
+  \item staat er een FAT16- of FAT32-schijf op? Schrijf anders de
+        kant-en-klare schijf (\cref{sec:kaart}).
+\end{itemize}
+Typ daarna \opdracht{OTTERSD /MOUNT}. Heeft u \opdracht{/PORT:} verkeerd
+getypt, typ dan eerst \opdracht{OTTERSD /UNLOAD} en laad het opnieuw.
+
+\probleem{\scherm{Set LASTDRIVE=S or higher}}
+De regel \scherm{LASTDRIVE=S} ontbreekt in \bestand{CONFIG.SYS}, of de computer is
+daarna niet opnieuw opgestart (\cref{sec:config}).
+
+\probleem{\scherm{Drive letter is already in use}}
+Een andere schijf heeft deze letter al. Kies een andere letter achter
+\opdracht{/DRIVE:}.
+
+\probleem{\scherm{OTTERSD is already resident}}
+OTTERSD is al geladen, bijvoorbeeld door \bestand{AUTOEXEC.BAT}. Gebruik
+\opdracht{/MOUNT} om een kaart aan te melden.
+
+\probleem{\scherm{OTTERSD is not resident}}
+OTTERSD is nog niet geladen. Laad het eerst (\cref{sec:laden}).
+
+\probleem{\scherm{Close all files on the drive}}
+Een programma gebruikt nog een bestand op \opdracht{S:}. Sluit het programma en
+probeer het opnieuw.
+
+\probleem{\scherm{Cannot unload: a later TSR hooks INT 2F}}
+Na OTTERSD is er nog een programma geladen dat in het geheugen blijft. Haal dat
+eerst weg, of start de computer opnieuw op zonder OTTERSD te laden.
+
+\probleem{\scherm{FAT copies disagree} of \scherm{previous I/O error}}
+De administratie van de kaart klopt niet. Controleer de kaart op een andere
+computer met \opdracht{CHKDSK}. Kopieer eerst de bestanden die u wilt
+bewaren.
+
+\probleem{Schrijven lukt niet}
+Laad OTTERSD met \opdracht{/RW}. Zonder die optie is de kaart alleen te lezen.
+
+\subsection{Uitgezet zonder afmelden}
+\label{sec:recover}
+Ziet u \scherm{volume was not cleanly unmounted}, dan is de computer uitgezet of
+opnieuw opgestart zonder \opdracht{/UNMOUNT}.
+
+\begin{itemize}
+  \item \textbf{Was al het kopiëren klaar?} Typ dan:
+\begin{dosregel}
+OTTERSD /MOUNT /RECOVER
+\end{dosregel}
+        OTTERSD vergelijkt de administratie van de kaart en meldt hem aan als
+        alles klopt.
+  \item \textbf{Werd er nog geschreven?} Controleer de kaart dan eerst op
+        een andere computer met \opdracht{CHKDSK}. \opdracht{/RECOVER} herstelt geen
+        half geschreven bestanden.
+\end{itemize}
+
+\subsection{Een probleem melden}
+Komt u er niet uit, maak dan een \emph{issue} aan op
+\webadres{github.com/ifilot/slot-otter}. Vermeld de uitvoering (\uitvoering), het
+type computer, de versie van DOS, het merk en de grootte van de SD-kaart, en alles
+wat \opdracht{OTTERSD /STATUS} toont.

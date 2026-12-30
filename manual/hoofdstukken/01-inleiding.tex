@@ -1,0 +1,72 @@
+\section{Inleiding}
+\label{sec:inleiding}
+
+De \textbf{Slot-otter \uitvoering} is een insteekkaart voor oude pc's met een
+\emph{ISA-sleuf}. Hij maakt van een \emph{micro-SD-kaart} een gewone schijf in
+MS-DOS, met een eigen letter zoals \opdracht{S:}. Opdrachten als DIR en COPY,
+bestandsbeheerders en spellen gebruiken die schijf zonder te weten dat het
+een SD-kaart is.
+
+MS-DOS kent uit zichzelf alleen diskettes en harde schijven. Daarom hoort er een
+klein programma bij, het \emph{stuurprogramma} \textbf{OTTERSD}. Dat start u één
+keer na het aanzetten, of automatisch vanuit \bestand{AUTOEXEC.BAT}. Daarna
+blijft het in het geheugen.
+
+\ifforge
+De \textbf{Forge} is de uitvoering waarbij één programmeerbare chip (een CPLD)
+het meeste werk doet. De \textbf{Classic} doet hetzelfde met losse
+logicachips. Beide gebruiken hetzelfde stuurprogramma en dezelfde SD-kaarten.
+\else
+De \textbf{Classic} is de oorspronkelijke uitvoering, opgebouwd uit losse
+logicachips. De \textbf{Forge} doet hetzelfde met één programmeerbare
+chip. Beide gebruiken hetzelfde stuurprogramma en dezelfde SD-kaarten.
+\fi
+
+\subsection{Wat heeft u nodig?}
+\begin{itemize}
+  \item een pc met een 8088-, 8086- of nieuwere processor en een vrije
+        ISA-sleuf. Een 8-bit sleuf is genoeg;
+  \item MS-DOS of PC-DOS, versie 3.1 tot en met 6.x;
+  \item ongeveer 42\,KiB vrij conventioneel geheugen. EMS of XMS is niet nodig;
+  \item een harde schijf of diskette om OTTERSD van te starten;
+  \item een micro-SD-kaart van het type \textbf{SDHC} of \textbf{SDXC}. Oude
+        SDSC-kaarten (2\,GB en kleiner) werken niet;
+  \item een moderne pc met een kaartlezer;
+  \item een kruiskopschroevendraaier.
+\end{itemize}
+
+\subsection{Zo werkt het}
+\begin{center}
+\begin{minipage}[c]{26mm}
+\begin{tekening}{26mm}{renders/algemeen-pc}
+  \node[aanwijsnummer] at (0.06,0.97) {1};
+\end{tekening}
+\end{minipage}\hfill
+\begin{minipage}[c]{25mm}
+\begin{tekening}{25mm}{renders/\bord-sd-los}
+  \draw[pijl, line width=1pt, shorten <=0.6mm, shorten >=0.7mm] (punt) -- (sd);
+  \node[aanwijsnummer] at (0.08,0.94) {2};
+\end{tekening}
+\end{minipage}\hfill
+\begin{minipage}[c]{27mm}
+\begin{tekening}{27mm}{renders/algemeen-xt}
+  \node[aanwijsnummer] at (0.06,0.97) {3};
+\end{tekening}
+\end{minipage}
+\end{center}
+\begin{legenda}
+  \item[1] Zet op uw moderne pc bestanden op de micro-SD-kaart.
+  \item[2] Steek de kaart in de Slot-otter, aan de achterkant van de oude pc.
+  \item[3] OTTERSD toont de kaart als schijf \opdracht{S:}.
+\end{legenda}
+
+\subsection{Leeswijzer}
+Heeft u haast, volg dan de zes stappen van de snelstart op
+\cpageref{sec:snelstart}. \Cref{sec:overzicht} laat zien wat er op de kaart
+zit. Daarna volgen het inbouwen (\cref{sec:inbouwen}), de SD-kaart
+(\cref{sec:kaart}), het stuurprogramma (\cref{sec:stuurprogramma}) en het
+dagelijks gebruik (\cref{sec:gebruik,sec:nightwatch}).
+
+In deze handleiding is \opdracht{S:} de letter van de SD-kaart, staat OTTERSD in
+de map \bestand{C:\textbackslash OTTERSD} en is het adres 330h. Kiest u iets
+anders, vul dat dan steeds in.

@@ -1,0 +1,10 @@
+% Handleiding Slot-otter Classic: SD-kaart voor een DOS-pc met een ISA-sleuf.
+%
+% Bouwen (LuaLaTeX):  latexmk        -> build/handleiding-classic.pdf
+% De tekst van beide uitvoeringen staat in hoofdstukken/; \ifforge kiest wat
+% alleen voor een van de twee geldt.
+\documentclass[a4paper, 10pt, twoside, twocolumn]{article}
+\newif\ifforge \forgefalse
+\newcommand\uitvoering{Classic}
+\newcommand\bord{classic}
+\input{hoofdstukken/hoofddocument}

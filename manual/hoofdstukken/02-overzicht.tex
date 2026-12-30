@@ -1,0 +1,102 @@
+\section{Overzicht}
+\label{sec:overzicht}
+
+\subsection{De insteekkaart}
+
+\begin{figure}[H]
+\centering
+\begin{tekening}{0.76\columnwidth}{renders/\bord-kaart-3d}
+  \aanwijzing{SW1}{1}{(0.12,0.60)}
+  \aanwijzing{J2}{2}{(0.74,0.10)}
+  \aanwijzing{bracket}{3}{(0.86,0.72)}
+  \aanwijzing{tab}{4}{(0.70,0.95)}
+  \aanwijzing{J1}{5}{(0.34,0.88)}
+\end{tekening}
+\caption{De Slot-otter \uitvoering, gezien vanaf de onderdelenkant.}
+\label{fig:kaart}
+\end{figure}
+
+\begin{minipage}[t]{0.64\columnwidth}\vspace{0pt}\raggedright
+\begin{legenda}
+  \item[1] \textbf{Adresschakelaar} SW1, met het opschrift ADDR SEL en acht
+           schuifjes (\cref{sec:adres}).
+  \item[2] \textbf{Randconnector}. Deze kant gaat in de ISA-sleuf.
+  \item[3] \textbf{Beugel}. Deze sluit de opening in de achterkant van de
+           computer af.
+  \item[4] \textbf{Lip} met een uitsparing voor de schroef.
+  \item[5] \textbf{Kaarthouder} voor de micro-SD-kaart. De kaart gaat er vanaf
+           de achterkant van de computer in.
+\end{legenda}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\columnwidth}\vspace{0pt}\centering
+\begin{tekening}{10mm}{renders/\bord-beugel}
+  \aanwijzing{sd}{5}{(1.6,0.70)}
+  \aanwijzing{bracket}{3}{(-0.75,0.45)}
+  \aanwijzing{tab}{4}{(-0.75,0.96)}
+\end{tekening}\par
+{\scriptsize de beugel, van achteren gezien\par}
+\end{minipage}
+
+\ifforge\else
+\subsection{De lampjes}
+\label{sec:lampjes}
+Aan de rand van de printplaat, bij de oscillator, zitten drie kleine lampjes.
+U ziet ze alleen als de kast open is.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\columnwidth}{@{}c@{\hspace{3mm}}>{\bfseries}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+& \textbf{Lampje} & \textbf{Brandt als} \\
+\midrule
+\raisebox{-0.8mm}{\ledrij[0.42]{100}} & CS (D1)   & de SD-kaart is aangesproken \\
+\raisebox{-0.8mm}{\ledrij[0.42]{010}} & MISO (D3) & de kaart een 0 naar de computer stuurt \\
+\raisebox{-0.8mm}{\ledrij[0.42]{001}} & MOSI (D2) & de computer een 0 naar de kaart stuurt \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Tijdens het lezen en schrijven flikkeren de lampjes snel. Dat is normaal.
+\fi
+
+\subsection{De printplaat}
+Alle onderdelen zitten aan één kant, de \emph{onderdelenkant}
+(\cref{fig:componentzijde}). Voor normaal gebruik stelt u alleen
+schakelaar SW1 in.
+\ifforge
+De Forge heeft geen lampjes. Laat chip U1 in zijn voet zitten: hij is
+geprogrammeerd voor deze kaart.
+\fi
+
+\begin{figure*}[t]
+\centering
+\ifforge
+\begin{tekening}{84mm}{renders/forge-componentzijde}
+  \tekstlinks{0.80}{X1}{\textbf{X1} · oscillator 16\,MHz\\klok voor de SD-kaart}
+  \tekstlinks{0.58}{U4}{\textbf{U4} · 74HCT688\\vergelijkt het adres van de computer met de stand van SW1}
+  \tekstlinks{0.14}{J2}{\textbf{J2} · randconnector\\naar de ISA-sleuf}
+  \tekstrechts{0.90}{U3}{\textbf{U3} · 74LVC125\\past de signalen aan de SD-kaart aan (3,3\,V)}
+  \tekstrechts{0.76}{U2}{\textbf{U2} · AMS1117\\maakt 3,3\,V voor de SD-kaart}
+  \tekstrechts{0.62}{J1}{\textbf{J1} · micro-SD-houder\\indrukken om te vergrendelen en te ontgrendelen}
+  \tekstrechts{0.42}{U1}{\textbf{U1} · ATF1504AS\\programmeerbare chip (CPLD) in een PLCC-44-voet: verbindt de ISA-bus met de SD-kaart}
+  \tekstrechts{0.20}{SW1}{\textbf{SW1} · adresschakelaar\\hier getekend op 330h}
+\end{tekening}
+\else
+\begin{tekening}{88mm}{renders/classic-componentzijde}
+  \tekstlinks{0.93}{D1,D3,D2}{\textbf{D1, D3, D2} · lampjes\\CS, MISO en MOSI}
+  \tekstlinks{0.80}{X1}{\textbf{X1} · oscillator 16\,MHz\\klok voor de SD-kaart}
+  \tekstlinks{0.66}{U4,U1}{\textbf{U1, U4} · 74HC00, 74HC163\\tellen de acht klokpulsen per byte}
+  \tekstlinks{0.51}{U12,U10,U13}{\textbf{U10, U12, U13} · 74HC74, 74HCT04\\starten de klok; U12 stuurt ook de lampjes}
+  \tekstlinks{0.37}{U8}{\textbf{U8} · 74HCT688\\vergelijkt het adres van de computer met de stand van SW1}
+  \tekstlinks{0.22}{SW1}{\textbf{SW1} · adresschakelaar\\hier getekend op 330h}
+  \tekstlinks{0.09}{J2}{\textbf{J2} · randconnector\\naar de ISA-sleuf}
+  \tekstrechts{0.96}{U21,U16}{\textbf{U16, U21} · AMS1117, 74LVC125\\3,3\,V voor de SD-kaart en aanpassing van de signalen}
+  \tekstrechts{0.81}{J1}{\textbf{J1} · micro-SD-houder\\indrukken om te vergrendelen en te ontgrendelen}
+  \tekstrechts{0.66}{U11}{\textbf{U11} · 74HC08\\hulpschakeling voor de klok en het lezen}
+  \tekstrechts{0.51}{U6,U7}{\textbf{U6, U7} · 74HC165, 74HCT595\\schuifregisters: bytes naar en van de kaart}
+  \tekstrechts{0.34}{U2,U5,U3}{\textbf{U2, U3, U5} · 74HCT32, 74HCT139, 74HC00\\herkennen de opdrachten van de computer}
+  \tekstrechts{0.16}{U9}{\textbf{U9} · 74HCT245\\verbindt de kaart met de ISA-bus}
+\end{tekening}
+\fi
+\caption{Onderdelenkant van de Slot-otter \uitvoering.}
+\label{fig:componentzijde}
+\end{figure*}

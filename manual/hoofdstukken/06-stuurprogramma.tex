@@ -1,0 +1,101 @@
+\section{OTTERSD installeren}
+\label{sec:stuurprogramma}
+
+\subsection{Op de harde schijf zetten}
+OTTERSD staat op dezelfde downloadpagina als de kant-en-klare schijf
+(\cref{sec:kaart}). Kies wat bij uw computer past:
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{@{}>{\ttfamily\footnotesize}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\normalfont\small\textbf{Bestand} & \textbf{Voor} \\
+\midrule
+floppy\_360k.img  & diskette 5,25 inch, DD \\
+floppy\_720k.img  & diskette 3,5 inch, DD \\
+floppy\_1440k.img & diskette 3,5 inch, HD \\
+OTTERSD-DOS.zip   & kopiëren op een andere manier \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+De diskettebestanden werken ook met een Gotek. U kunt er niet
+van opstarten: start eerst MS-DOS zoals u gewend bent. Kopieer daarna
+OTTERSD naar de harde schijf:
+
+\begin{dosregel}
+MD C:\textbackslash OTTERSD\\
+COPY A:\textbackslash *.* C:\textbackslash OTTERSD
+\end{dosregel}
+
+\begin{letop}
+Zet OTTERSD niet alleen op de SD-kaart. Zonder OTTERSD kan DOS die kaart nog niet
+lezen.
+\end{letop}
+
+\subsection{CONFIG.SYS aanpassen}
+\label{sec:config}
+DOS moet weten dat er een schijf \opdracht{S:} mag zijn. Open
+\bestand{C:\textbackslash CONFIG.SYS}, bijvoorbeeld met \opdracht{EDIT} (vanaf
+DOS~5), en zorg dat deze regels erin staan:
+
+\begin{dosregel}
+LASTDRIVE=S\\
+FILES=40\\
+BUFFERS=10
+\end{dosregel}
+
+Laat de andere regels staan. Staat er al een \scherm{LASTDRIVE} met een letter
+na de S, of een hogere waarde bij \scherm{FILES} of \scherm{BUFFERS}, laat die
+dan zo. Start de computer daarna opnieuw op.
+
+\subsection{Laden}
+\label{sec:laden}
+Steek de SD-kaart in de Slot-otter en typ:
+
+\begin{dosregel}\footnotesize
+C:\textbackslash OTTERSD\textbackslash OTTERSD /DRIVE:S /PORT:330 /RW
+\end{dosregel}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\columnwidth}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+/DRIVE:S  & de letter van de SD-kaart \\
+/PORT:330 & het adres van SW1 (\cref{sec:adres}) \\
+/RW       & lezen én schrijven. Zonder \texttt{/RW} kunt u alleen lezen \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+OTTERSD controleert de kaart en toont de voortgang in procenten. Wacht tot
+u \scherm{Card mounted} ziet (\cref{fig:laden}). Probeer het dan uit:
+
+\begin{dosregel}
+DIR S:
+\end{dosregel}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{img/scherm-laden}
+\caption{Zo ziet een geslaagde start eruit. De tijden en het
+geheugengebruik kunnen bij u anders zijn. Achter \emph{port} staat het adres,
+achter \emph{Card mounted} het soort schijf.}
+\label{fig:laden}
+\end{figure}
+
+\subsection{Automatisch laden}
+Wilt u de SD-kaart altijd kunnen gebruiken, zet de opdracht om te laden dan ook
+als regel in \bestand{C:\textbackslash AUTOEXEC.BAT}.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\columnwidth}{@{}c@{\hspace{3mm}}>{\raggedright\arraybackslash}X@{}}
+\goed & de opdracht in \bestand{AUTOEXEC.BAT} zetten \\
+\fout & OTTERSD met \scherm{DEVICE=} in \bestand{CONFIG.SYS} zetten: het is een
+        gewoon programma \\
+\end{tabularx}
+\end{center}
+
+Zit er bij het opstarten geen SD-kaart in, dan laadt OTTERSD toch. Steek later een
+kaart in en typ \opdracht{OTTERSD /MOUNT}.

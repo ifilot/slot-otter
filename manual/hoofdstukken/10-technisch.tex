@@ -1,0 +1,62 @@
+\section{Technische gegevens}
+\label{sec:technisch}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\columnwidth}{@{}>{\bfseries\raggedright}p{28mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Aansluiting   & 8-bit ISA; geen IRQ of DMA \\
+I/O-poorten   & vier, vanaf het adres van SW1: 100h tot en met 3FCh, standaard
+                330h \\
+Processor     & 8088, 8086 of nieuwer \\
+DOS           & MS-DOS of PC-DOS 3.1 tot en met 6.x \\
+Geheugen      & ongeveer 40\,KiB in gebruik door OTTERSD \stuurversie;
+                bij het laden is iets meer nodig \\
+SD-kaart      & micro-SD van het type SDHC of SDXC, 4\,GB of groter \\
+Bestandssysteem & FAT16 of FAT32 op een MBR-partitie, sectoren van 512 bytes \\
+Bestandsnamen & acht tekens, een punt en drie tekens \\
+Kaartklok     & 8\,MHz, uit een oscillator van 16\,MHz (X1) \\
+\ifforge
+Logica        & CPLD ATF1504AS (U1) in PLCC-44-voet, 74HCT688 (U4) \\
+\else
+Logica        & veertien logicachips uit de 74-serie \\
+\fi
+Voeding       & uit de ISA-sleuf; 3,3\,V voor de SD-kaart
+                (\ifforge U2\else U16\fi) \\
+Snelheid      & gemeten op een 80286 van 20\,MHz met FAT16: ongeveer 60\,KiB/s
+                lezen en 24\,KiB/s schrijven \\
+Revisie       & \ifforge Forge 1.0\else Classic 3\fi \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+De snelheid hangt af van de computer, de SD-kaart en de schijf waar u naartoe
+kopieert.
+
+\ifforge
+\begin{tip}[Zelf bouwen]
+Bouwt u de Forge zelf, programmeer U1 dan \emph{voordat} u hem in de voet zet. Op
+de kaart zelf kan dat niet. De aanwijzingen staan in de map
+\bestand{pcb/cpld} op GitHub. De bestanden van de Classic en de Forge Slim passen
+niet op deze kaart.
+\end{tip}
+\else
+\begin{tip}[Zelf bouwen]
+De schema's, de onderdelenlijst en de bestanden voor de printplaat staan in de map
+\bestand{pcb/release} op GitHub. De bestanden van de Forge passen niet op deze
+kaart.
+\end{tip}
+\fi
+
+\subsection{Meer informatie}
+{\footnotesize
+\begin{tabular}{@{}l@{\hspace{2mm}}l@{}}
+Slot-otter  & \webadres{github.com/ifilot/slot-otter} \\
+In 3D       & \webadres{ifilot.github.io/slot-otter} \\
+\ifforge\else
+Film        & \href{https://video.stackforge.nl/watch/slot-otter-classic}{\texttt{video.stackforge.nl/watch/}} \\
+            & \href{https://video.stackforge.nl/watch/slot-otter-classic}{\texttt{\quad slot-otter-classic}} (Engels) \\
+\fi
+Nightwatch  & \webadres{github.com/ifilot/nightwatch} \\
+Keurmerk    & \webadres{certification.oshwa.org/nl000046.html} \\
+\end{tabular}\par}

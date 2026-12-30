@@ -1,0 +1,106 @@
+\section{De kaart inbouwen}
+\label{sec:inbouwen}
+
+\subsection{Het adres instellen}
+\label{sec:adres}
+De computer praat met insteekkaarten via genummerde \emph{I/O-poorten}. De
+Slot-otter gebruikt vier poorten achter elkaar. Het nummer van de eerste is het
+\textbf{adres}. Geen andere kaart in de computer mag dezelfde poorten
+gebruiken.
+
+U stelt het adres in met de acht schuifjes van \textbf{SW1}. Elk schuifje heeft
+een waarde. De waarden van alle schuifjes die op \textbf{ON} staan, vormen
+opgeteld het adres. De getallen zijn hexadecimaal.
+
+\begin{figure}[H]
+\centering
+\begin{tekening}{0.62\columnwidth}{renders/\bord-dip}
+  \kader
+\end{tekening}\par\vspace{2mm}
+{\scriptsize\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l*{8}{c}@{}}
+\toprule
+\textbf{Schuifje} & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+\textbf{Op de print} & A9 & A8 & A7 & A6 & A5 & A4 & A3 & A2 \\
+\textbf{Waarde} & 200 & 100 & 80 & 40 & 20 & 10 & 8 & 4 \\
+\midrule
+\textbf{330h} & ON & ON & – & – & ON & ON & – & – \\
+\bottomrule
+\end{tabular}}
+\caption{SW1 op 330h: $200 + 100 + 20 + 10 = 330$. In deze tekening is ON
+boven.}
+\label{fig:dip}
+\end{figure}
+
+\begin{letop}
+Op de schakelaar zelf staat welke kant ON is. Dat kan per merk verschillen.
+Ga altijd af op dat opschrift en niet op de tekening.
+\end{letop}
+
+Gebruik \textbf{330h} als die poorten vrij zijn. Veel geluidskaarten gebruiken
+330h voor MIDI; kies dan een ander adres, bijvoorbeeld 300h.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l@{\hspace{3mm}}l@{\hspace{8mm}}l@{\hspace{3mm}}l@{}}
+\textbf{330h} & \raisebox{-3mm}{\dip[0.78]{11001100}} &
+\textbf{300h} & \raisebox{-3mm}{\dip[0.78]{11000000}} \\[5mm]
+\textbf{340h} & \raisebox{-3mm}{\dip[0.78]{11010000}} &
+\textbf{280h} & \raisebox{-3mm}{\dip[0.78]{10100000}} \\
+\end{tabular}
+\end{center}
+
+Elk vrij adres van 100h tot en met 3FCh is mogelijk. Schrijf het adres op: u
+heeft het nodig bij \opdracht{/PORT:} (\cref{sec:laden}).
+
+\subsection{In de sleuf steken}
+\label{sec:insteken}
+
+\begin{figure}[H]
+\centering
+\begin{tekening}{0.48\columnwidth}{renders/\bord-insteken}
+  \draw[pijl, line width=2.2pt, shorten <=1mm, shorten >=1mm] (onder) -- (sleuf);
+  \kader
+\end{tekening}
+\caption{De randconnector gaat recht naar beneden in de sleuf, de beugel valt
+in de opening van de achterwand.}
+\label{fig:insteken}
+\end{figure}
+
+\begin{stappen}
+  \item Zet de computer uit, trek de stekker uit het stopcontact en open
+        de kast.
+  \item Kies een vrije ISA-sleuf. Schroef het afdekplaatje bij die sleuf
+        los en haal het weg. Bewaar de schroef.
+  \item Houd de kaart recht boven de sleuf, met de beugel naar de
+        achterkant van de computer.
+  \item Duw de kaart gelijkmatig naar beneden tot de randconnector
+        helemaal in de sleuf zit en de lip op de rand van de kast ligt.
+\end{stappen}
+
+\begin{tip}
+De Slot-otter past ook in een langere 16-bit ISA-sleuf. Hij gebruikt dan alleen
+het lange deel. Hij past \emph{niet} in een PCI-sleuf; die is korter en
+meestal wit.
+\end{tip}
+
+\subsection{Vastzetten}
+\label{sec:vastzetten}
+
+\begin{figure}[H]
+\centering
+\begin{tekening}{0.55\columnwidth}{renders/\bord-vast}
+  \schroefpijl{(0.80,0.83)}{8.5mm}
+  \kader
+\end{tekening}
+\caption{De schroef van het afdekplaatje houdt nu de Slot-otter vast. In de cirkel: de schroef, vergroot.}
+\label{fig:vast}
+\end{figure}
+
+\begin{stappen}
+  \item Draai de schroef door de uitsparing in de lip vast. Draai niet te
+        hard: de beugel is van kunststof. Schroef kwijt? Koop een
+        pc-kastschroef \textbf{6-32 UNC}, 6\,mm lang, en geen M3.
+  \item Controleer of de kaart recht in de sleuf zit en niets raakt.
+  \item Sluit de kast en steek de stekker weer in het stopcontact.
+\end{stappen}

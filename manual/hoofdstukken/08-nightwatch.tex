@@ -1,0 +1,139 @@
+\section{Bladeren met Nightwatch}
+\label{sec:nightwatch}
+
+\textbf{Nightwatch} is een bestandsbeheerder voor MS-DOS. U ziet twee mappen naast
+elkaar en bekijkt, kopieert en verplaatst bestanden met een paar toetsen. Het
+herkent de SD-kaart van de Slot-otter en geeft die een eigen pictogram.
+
+Nightwatch is gratis, maar zit niet bij OTTERSD: u downloadt het apart. Het werkt
+vanaf een 8088 met ongeveer 256\,KiB vrij geheugen, in kleur en in zwart-wit. Een muis
+is niet nodig. Dit hoofdstuk beschrijft versie \nwversie.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+  \node[anchor=south west, inner sep=0pt] (img) at (0,0)
+    {\includegraphics[width=76mm]{img/scherm-nightwatch}};
+  \begin{scope}[x={(img.south east)}, y={(img.north west)}]
+    \coordinate (kaart) at (0.035,0.978);
+    \coordinate (merk) at (0.012,0.732);
+    \coordinate (balk) at (0.022,0.661);
+    \coordinate (doel) at (0.97,0.978);
+    \coordinate (vrij) at (0.715,0.077);
+    \coordinate (fkeys) at (0.985,0.022);
+    \tekstlinks{0.95}{kaart}{\textbf{SD-kaart}\\donkere kop: dit venster is actief}
+    \tekstlinks{0.74}{merk}{\textbf{Gemerkt}\\deze bestanden gaan mee}
+    \tekstlinks{0.56}{balk}{\textbf{Keuzebalk}\\verplaats hem met de pijltjes}
+    \tekstrechts{0.95}{doel}{\textbf{Harde schijf}\\het andere venster: hier komt de kopie}
+    \tekstrechts{0.30}{vrij}{\textbf{Vrije ruimte}\\op beide schijven}
+    \tekstrechts{0.08}{fkeys}{\textbf{Functietoetsen}\\\texttt{5Copy} betekent: F5 kopieert}
+  \end{scope}
+\end{tikzpicture}
+\caption{Nightwatch op een VGA-scherm: links de SD-kaart \opdracht{S:}, rechts de harde
+schijf \opdracht{C:}.}
+\label{fig:nightwatch}
+\end{figure*}
+
+\subsection{Installeren en starten}
+\label{sec:nwstart}
+
+\downloadvak{ifilot/nightwatch/releases}{github.com/ifilot/}{nightwatch/releases}
+
+\begin{stappen}
+  \item Download op uw moderne pc \bestand{NIGHTWATCH-DOS.zip}. Pak het uit in een map
+        \bestand{NW} op de SD-kaart.
+  \item Steek de kaart in de Slot-otter en kopieer Nightwatch naar de harde
+        schijf:
+\begin{dosregel}
+MD C:\textbackslash NW\\
+COPY S:\textbackslash NW\textbackslash *.* C:\textbackslash NW
+\end{dosregel}
+  \item Start Nightwatch met links de SD-kaart en rechts de harde schijf:
+\begin{dosregel}
+C:\textbackslash NW\textbackslash NW /VGA S:\textbackslash{} C:\textbackslash
+\end{dosregel}
+\end{stappen}
+
+Geen VGA-kaart? Gebruik \opdracht{/EGA}, \opdracht{/CGA} of \opdracht{/TEXT} in plaats van
+\opdracht{/VGA}. Met \toets{Ctrl}\,\toets{W} bewaart u uw instellingen.
+
+\subsection{Bestanden kopiëren}
+\label{sec:nwkopie}
+
+\begin{center}
+\begin{tikzpicture}[x=1mm, y=1mm,
+  venster/.style={draw, line width=0.9pt, minimum width=15mm, minimum height=13mm, inner sep=0pt}]
+  \foreach \x/\naam/\kop in {0/S:/black, 60/C:/black!45} {
+    \node[venster] at (\x,0) {};
+    \fill[\kop] (\x-7.5,3) rectangle (\x+7.5,6.5);
+    \node[text=white, font=\ttfamily\bfseries\footnotesize] at (\x,4.75) {\naam};
+  }
+  \foreach \y in {0.6,-1.8,-4.2} {
+    \fill (-5.6,\y-0.6) rectangle ++(1.2,1.2);
+    \draw[line width=0.8pt] (-3,\y) -- (5,\y);
+  }
+  \draw[pijl] (9.5,0) -- (24,0);
+  \node at (30,0) {\toets{F5}};
+  \draw[pijl] (36,0) -- (50.5,0);
+\end{tikzpicture}
+\end{center}
+
+\begin{stappen}
+  \item Kies in elk venster een map. \toets{Tab} wisselt van venster,
+        \toets{Enter} opent een map en \toets{Backspace} gaat een map terug. Een
+        andere schijf kiest u met \toets{F9}.
+  \item Merk de bestanden met \toets{Insert}. Mappen mogen ook. Eén bestand
+        hoeft u niet te merken: zet de keuzebalk erop.
+  \item Druk op \toets{F5}, controleer waar de kopie komt en druk op \toets{Enter}.
+\end{stappen}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\columnwidth]{img/scherm-nightwatch-schijf}\par\vspace{1.5mm}
+\includegraphics[width=0.80\columnwidth]{img/scherm-nightwatch-kopie}
+\caption{Boven: een schijf kiezen met \toets{F9}. Onder: het kopiëren. De snelheid is
+een voorbeeld.}
+\label{fig:nwkopie}
+\end{figure}
+
+Bestaat een bestand al, dan vraagt Nightwatch wat u wilt: \toets{O} overschrijft het,
+\toets{S} slaat het over. Met \toets{Esc} stopt u het kopiëren.
+
+\subsection{De belangrijkste toetsen}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\columnwidth}{@{}l>{\raggedright\arraybackslash}X@{\hspace{2mm}}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\toets{F1} & hulp (Engels)       & \toets{F7}  & maak een map \\
+\toets{F3} & bekijk een bestand  & \toets{F8}  & wis, na bevestiging \\
+\toets{F5} & kopieer             & \toets{F9}  & kies een schijf \\
+\toets{F6} & verplaats, hernoem  & \toets{F10} & stop Nightwatch \\
+\midrule
+\multicolumn{4}{@{}l@{}}{\toets{Enter} open een map, \bestand{.ZIP} of \bestand{.ARJ}, of start een
+  programma} \\
+\multicolumn{4}{@{}l}{\toets{Ctrl}\,\toets{U} pak een \bestand{.ZIP} of \bestand{.ARJ} uit\qquad
+  \toets{Alt}\,\toets{F7} zoek een bestand} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{letop}
+\toets{F8} wist een map met alles wat erin staat, ook de mappen daarbinnen.
+\end{letop}
+
+\subsection{Eerst afsluiten, dan wisselen}
+Nightwatch meldt de SD-kaart niet voor u af.
+
+\begin{center}
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \node (a) at (0,0) {\toets{F10}};
+  \node[draw, line width=0.9pt, inner sep=1.6mm, font=\ttfamily\bfseries\footnotesize] (c) at (18,0) {C:};
+  \node[draw, line width=0.9pt, inner sep=1.6mm, font=\ttfamily\bfseries\footnotesize] (u) at (48,0)
+    {OTTERSD /UNMOUNT};
+  \node (g) at (76,0) {\goed};
+  \draw[pijl] (a) -- (c); \draw[pijl] (c) -- (u); \draw[pijl] (u) -- (g);
+\end{tikzpicture}
+\end{center}
+
+Sluit Nightwatch met \toets{F10}, ga naar \opdracht{C:} en meld de kaart af
+(\cref{sec:wisselen}). Start Nightwatch weer als de nieuwe kaart is aangemeld.
