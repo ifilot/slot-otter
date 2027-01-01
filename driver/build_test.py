@@ -17,7 +17,7 @@ HERE=Path(__file__).resolve().parent
 def compile_test(output,swap_adapter=False):
     output=Path(output); output.mkdir(parents=True,exist_ok=True)
     work=Path(tempfile.mkdtemp(prefix='otter-hwrt-build-'))
-    sources=[HERE/'HWRT.C',HERE/'TESTCHLD.C',ROOT/'tests/RWPROBE.C',ROOT/'OTTER.H',ROOT/'RWSD.H',ROOT/'PORT.C',ROOT/'PORTBODY.H']
+    sources=[HERE/'HWRT.C',HERE/'HWCOPY.C',HERE/'TESTCHLD.C',ROOT/'tests/RWPROBE.C',ROOT/'OTTER.H',ROOT/'RWSD.H',ROOT/'PORT.C',ROOT/'PORTBODY.H']
     source_hash=hashlib.sha256(b''.join(p.name.encode()+b'\0'+p.read_bytes() for p in sources)).hexdigest()
     for p in sources:
         (work/p.name).write_bytes(p.read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))

@@ -321,8 +321,18 @@ static int CALLEE rw_path_operation(U8 fn,U8 FAR *sft) {
     }
     if (file_busy(&f)) return error(E_SHARE);
     if (fn==1 || fn==2) {
+        U32 before=rw_freed;
         if (cwd_busy()) return error(16);
-        return rw_result(rw_rmdir(&f));
+        /* rw_rmdir clears f after freeing the chain. Retire only that
+         * directory before a new file or directory can reuse its clusters. */
+        parent=f.first;
+        if (rw_rmdir(&f)) return filesystem_error();
+        retire_directory(parent);
+        /* Direct cursors resume past 65536 entries. Track how much of
+         * the journal freed only shorter chains (16 slots per sector). */
+        if (rw_freed-before>(4096U>>fs_spc_shift)) small_removals=0;
+        else if (small_removals<REMOVALS) ++small_removals;
+        return success();
     }
     if (fn==0x13) return rw_result(rw_delete(&f));
     if (fn==0x11) {

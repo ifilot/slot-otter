@@ -1,4 +1,4 @@
-# OTTERSD 1.2.0
+# OTTERSD 1.3.0
 
 OTTERSD exposes the Slot-otter SD card as an ordinary DOS drive letter for
 COPY, XCOPY, games and file managers. For browsing and copying files, we

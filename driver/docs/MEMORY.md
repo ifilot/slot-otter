@@ -1,6 +1,13 @@
 # Resident memory
 
-The current **OTTERSD 1.2.0** allocation is **40,208 bytes (39.3 KiB)** including
+OTTERSD 1.3.0 uses **42,576 bytes** including the PSP in either mode.
+This is 2,368 bytes above 1.2.0. Each wildcard search stores its continuation
+in the existing eight private bytes of the DOS search record. The resident
+driver caches 41 positions, one per path depth plus one for searches resumed
+without a cached path. It records the last 256 removed directory clusters
+in 1,024 bytes. See [driver limits](../README.md).
+
+The **OTTERSD 1.2.0** release allocation was **40,208 bytes (39.3 KiB)** including
 the PSP, in both `/RO` and `/RW`: 3,808 bytes below 1.1.5. Capacities, caches,
 the 2,048-byte stack, 16 handles and 32 searches are unchanged.
 

@@ -1,6 +1,6 @@
 # Current driver consolidation
 
-The active programs are **OTTERSD.EXE 1.2.0** and developer **HWRT.EXE 1.2.0**. One
+The active programs are **OTTERSD.EXE 1.3.0** and developer **HWRT.EXE 1.3.0**. One
 standalone `build.sh` builds both; neither depends on Navigator or `src`.
 The driver supports FAT16 and FAT32, read-only and verified read/write modes,
 optional write-readback suppression, optional mount-time FAT comparison
@@ -23,7 +23,7 @@ There are no active `hardware/`, `write/`, `rwhardware/` or top-level
 The reference code is test input, not a second public program. Benchmark and
 internal DOS probes remain useful tools and are not included in the DOS KIT.
 
-## Public release 1.2.0
+## Public release 1.3.0
 
 OTTERSD is the primary software product. Public packages in `dist/RELEASE`
 contain only the driver and end-user instructions; SD images are empty.
@@ -34,8 +34,10 @@ kits and are not uploaded as GitHub release downloads.
 
 ## Developer kit
 
-Resident allocation is **40,208 bytes including the PSP**, in both access
-modes. The 2,048-byte private stack, 16 open handles and 32 searches remain.
+Resident allocation is **42,576 bytes including the PSP**, in both access
+modes. The private stack remains 2,048 bytes with 16 open handles.
+DOS search records carry their own positions. The 41 cached positions
+speed up traversal without imposing a 32-directory limit.
 Sequential writable-mode reads retain per-handle cluster positions. Four FAT
 sectors and two directory sectors are cached independently of file payload.
 Stores invalidate matching sectors and retained positions; mutation preflight

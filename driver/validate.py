@@ -72,6 +72,15 @@ def main():
     package=[py,str(ROOT/'package.py'),'--output',str(output),
              '--expect-driver',str(driver),'--expect-tester',str(tester)]
     if a.full:
+        # Exercise longer deterministic traces on disposable FAT16 and FAT32
+        # images. Keep seeds and replay parameters in the qualification log.
+        for mode,seed in (('verified',731905),('noverify',618604)):
+            queue('stress-'+mode,[py,str(ROOT/'tests/stress_transfers.py'),
+                '--cycles','80','--pairs','160','--seed',str(seed),
+                *(['--noverify'] if mode=='noverify' else [])])
+        for seed in ('0x5EED','0x1100','0xF617'):
+            queue('reference-'+seed,[py,str(ROOT/'tests/test_random_workflows.py'),
+                '--seed',seed,'--steps','1500'])
         # Qualify legacy DOS API/EXEC and CLI behavior against the CURRENT
         # binary in /RO; no legacy driver is built or substituted here.
         for i,boot in enumerate(a.boot_image):
@@ -114,7 +123,7 @@ def main():
                     '--tester',str(tester),'--mode',mode,
                     *(['--noverify'] if policy=='noverify' else [])])
         for i,boot in enumerate(a.boot_image):
-            for spc in (1,8):
+            for spc in (1,8,32):
                 for mode in ('verified','noverify','readonly'):
                     queue('xcopy-dos%d-spc%d-%s'%(i,spc,mode),[py,str(ROOT/'tests/xcopy.py'),
                         '--dosbox',a.dosbox,'--boot-image',str(boot.resolve()),

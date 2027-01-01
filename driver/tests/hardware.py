@@ -12,6 +12,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import build_test as build
+from xcopy import check_manifest
 import struct
 
 
@@ -75,6 +76,38 @@ def boot_run(a,work,image,files,commands,phase,fault=None,extra_files=None):
             results[name]=r.stdout; (work/f'{phase}-{name}').write_bytes(r.stdout)
             print(f'{phase} {name}:\n'+r.stdout.decode('cp437'),flush=True)
     return results
+
+
+def check_copy_results(image):
+    """Independently verify names, types and bytes, including empty leaves."""
+    disk=str(image)+'@@1048576'
+    files={f'N{i:02}.DAT':bytes([i])*(19*i+1) for i in range(1,55)}
+    folders=['A','B','B/X']
+    files.update({name+'/ONE.DAT':name.encode() for name in folders})
+    for side in ('SRC','DST'):
+        check_manifest(disk,'RWTEMP/'+side,files,[name+'/' for name in folders])
+    chain=['A/'*n for n in range(1,17)]
+    leaves=[chain[-1]+f'D{i:03}/' for i in range(241)]
+    check_manifest(disk,'RWTEMP/OUT',{'TAIL.DAT':b'last file'},chain+leaves)
+    listing=subprocess.check_output(['mdir','-b','-a','-i',disk,'::RWTEMP/'])
+    assert b'::/RWTEMP/IN/' not in listing.splitlines(), 'move left source behind'
+
+
+def check_damaged_copy(a,work,image):
+    # Damage a private copy only. A matching length must not mask corrupt data.
+    altered=work/'altered.img'
+    shutil.copyfile(image,altered)
+    source=work/'N01.DAT'
+    source.write_bytes(b'\x00'+b'\x01'*19)
+    subprocess.run(['mcopy','-o','-i',str(altered)+'@@1048576',source,
+                    '::RWTEMP/DST/N01.DAT'],check=True)
+    before=hashlib.sha256(altered.read_bytes()).digest()
+    result=boot_run(a,work,altered,work,['HWRT /VERIFY'],'corrupt-copy')
+    assert result['CODE.TXT'].strip()==b'1'
+    assert b'MISMATCH: S:\\RWTEMP\\DST\\N01.DAT offset=0' in result['RWVERIFY.LOG']
+    assert b'HWRT RESULT: STOP/FAIL' in result['RWVERIFY.LOG']
+    assert hashlib.sha256(altered.read_bytes()).digest()==before
+    print('PASS: reboot verification rejected one changed byte without modifying media')
 
 
 def main():
@@ -165,11 +198,20 @@ def main():
           'RWINFO.LOG','RWTEST.LOG','RWVERIFY.LOG','RWSTRESS.LOG','RWMEM.LOG')
     for name in logs:
         assert b'HWRT RESULT: PASS' in result[name],name
+    for checkpoint in (b'256 independent saved searches',b'32 abandoned wildcard searches',
+                       b'257 child removals before parent resume',b'57 files each, 28274 bytes each'):
+        assert checkpoint in result['RWTEST.LOG'],checkpoint
     raw=image.read_bytes()
     second=boot_run(a,work,image,work,['HWRT /VERIFY'],'reboot')
     assert second['CODE.TXT'].strip()==b'0'
     assert b'drive is offline; card may be removed' in second['UNMOUNT.TXT']
     assert image.read_bytes()==raw,'Fresh-boot verify wrote to card'
+    assert b'57 files each, 28274 bytes each' in second['RWVERIFY.LOG']
+    assert b'16 levels, 241 leaves, tail intact' in second['RWVERIFY.LOG']
+    check_copy_results(image)
+    print('PASS: 256 searches, 57-file trees, 257 removals and reboot contents')
+    if a.image and not a.required_fat:
+        check_damaged_copy(a,work,image)
     for lba in (0,2048,2054): assert raw[lba*512:(lba+1)*512]==before[lba*512:(lba+1)*512]
     partition=work/'partition.img'; partition.write_bytes(raw[2048*512:(2048+layout['total'])*512])
     fsck=subprocess.run(['fsck.fat','-n',str(partition)],capture_output=True)

@@ -75,6 +75,7 @@ int main(void) {
     run("/drive:s /port:10000",1,0); run("/drive:s /port:333",1,0);
     run("/drive:s /port:-fffffd00",1,0); run("/mount /drive:s",1,0);
 #ifdef UNIFIED_DRIVER
+    run("\"/drive:s",1,0); run("\"/drive:s\"/ro",1,0);
     run("/drive:s /fat16 /fat32",1,0); run("/drive:s /fat16 /fat16",1,0);
     run("/status /fat16",1,0); run("/mount /fat32",1,0);
     run("/unload /fat16",1,0);
@@ -94,6 +95,12 @@ int main(void) {
     run("\t\"/status\"",0,0);
     memset(padded,' ',127); memcpy(padded,"/status",7); padded[127]=0;
     run(padded,0,0);
+    /* EXEC can supply a 127-byte tail. Both the closing quote and a
+     * malformed suffix at the last byte must reach the installer. */
+    memset(padded,' ',127); strcpy(padded+118,"\"/status\"");
+    run(padded,0,0);
+    strcpy(padded+117,"\"/status\"X");
+    run(padded,1,0);
     /* Mount may fail with an empty socket; unmount must always succeed here. */
     run("/unmount",0,0);
     memset(&r,0,sizeof(r)); r.x.ax=0xd74f; int86(0x2f,&r,&r);

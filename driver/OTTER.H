@@ -69,6 +69,7 @@ U32 CALLEE fs_fat_sector(U32 cluster);
 U16 CALLEE fs_fat_offset(U32 cluster);
 U32 CALLEE fs_fat_value(const U8 *sector,U32 cluster);
 U32 CALLEE fs_dir_lba(U32 cluster,U16 slot);
+/* A null entry scans to the directory end marker or a read error. */
 int CALLEE fs_next(DirCursor *cursor, U8 entry[32]);
 int CALLEE fs_lookup(const char *path, U8 entry[32]);
 int CALLEE fs_parent(const char *path, U32 *cluster, char leaf[13]);

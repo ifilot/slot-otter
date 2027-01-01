@@ -1,5 +1,36 @@
 # Release history
 
+## 1.3.0 - Unreleased
+
+- Extend HWRT /TEST with 256 active searches, a recursive copy after
+  abandoned searches and a move through 257 directory removals. /VERIFY
+  and /SWAP check the saved trees. Start with a fresh hardware test image.
+- Keep the full search generation beyond 65,536 directory slots. A saved
+  search on FAT32 with 128-sector clusters could reappear after just eight
+  unmount/mount pairs. Displaced large searches survive unrelated short
+  directory removals.
+- Preserve the first slot of a FAT16 root listing when the search generation
+  rolls over. It previously looked like a completed exact-name lookup.
+- Restore quoted whole switches in the DOS installer and reject incomplete
+  or joined quoted switches. Parse the entire 127-byte EXEC command tail.
+- Add repeatable FAT16/FAT32 comparisons against a host directory and
+  interrupted-transfer tests to full qualification.
+- Check directory readability before returning the first wildcard result.
+  This prevents DOS 5 XCOPY from reporting a successful partial copy when
+  a later directory sector is unreadable from the start.
+- Preserve ancestor search positions during recursive moves and deletes.
+  A deep subtree with more than 256 removals could cause the caller to
+  skip files that followed it in the parent directory.
+- Fix incomplete FAT16 and FAT32 copies (ifilot/nightwatch#7).
+  Each DOS wildcard search record
+  now holds the directory and position. Exact lookups and abandoned searches
+  in other directories can no longer displace a listing.
+- Resume saved positions across FAT links and check directory removal history
+  before reusing a saved cluster. Reject stale records on remount.
+- Add a DOS hard-disk control and a separate process that leaves 32 searches
+  unfinished before a copy. Check complete XCOPY trees in both directions
+  and after reboot. Optionally test repeated 57-file copies with Nightwatch.
+
 ## 1.2.0
 
 - Speed up SD transfers: 512-byte payloads use an inline transfer loop with

@@ -130,6 +130,10 @@ int main(void) {
     }
     check(findfirst("S:\\*.TXT",&a,0)==0,"findfirst wildcard");
     check(findfirst("S:\\SUBDIR\\*.*",&b,FA_DIREC)==0,"independent directory search");
+    /* A directory copy can issue many exact lookups between FindNext calls. */
+    for (i=0;i<108;++i)
+        if (findfirst("S:\\README.TXT",&b,0)) break;
+    check(i==108,"two exact lookups per file for 54 files");
     check(findnext(&a)==0,"resume first search");
     check(findfirst("S:\\HELLO.COM",&a,0)==0,"directory chain traversal");
     j=_chmod("S:\\README.TXT",0);

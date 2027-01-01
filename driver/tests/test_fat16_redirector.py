@@ -1,11 +1,13 @@
 """FAT16 through actual redirector callbacks, including fixed-root deletion."""
 import ctypes as C
 import unittest
+from search_workflows import SearchWorkflows
 import test_rw_redirector as common
 from fat16_fixture import prepare
+from fixture import entry
 
 
-class Fat16RedirectorTests(unittest.TestCase):
+class Fat16RedirectorTests(SearchWorkflows, unittest.TestCase):
     library_name="fat16-rwredir"
     memory=common.WritableRedirectorTests.memory
     put=common.WritableRedirectorTests.put
@@ -21,6 +23,9 @@ class Fat16RedirectorTests(unittest.TestCase):
     clean=common.WritableRedirectorTests.clean
     test_set_directory_attributes_preserves_type_and_metadata = common.WritableRedirectorTests.test_set_directory_attributes_preserves_type_and_metadata
     test_set_file_attributes_preserves_file_type = common.WritableRedirectorTests.test_set_file_attributes_preserves_file_type
+    test_nightwatch_directory_copy_enumerates_all_54_files = (
+        common.WritableRedirectorTests.test_nightwatch_directory_copy_enumerates_all_54_files)
+
     @classmethod
     def setUpClass(cls):
         common.WritableRedirectorTests.setUpClass.__func__(cls)
@@ -43,6 +48,49 @@ class Fat16RedirectorTests(unittest.TestCase):
     def content(self,path):
         self.call(0x20,handled=False)
         return common.WritableRedirectorTests.content(self,path)
+    def test_first_root_slot_at_generation_rollover(self):
+        # FAT16 root ID, first slot and generation can legitimately all
+        # be zero. Only exact lookups may use an empty continuation.
+        self.assertEqual(self.lib.media_unmount(), 0)
+        self.lib.rw_host_close()
+        with self.image.open('r+b') as disk:
+            offset = self.layout['root_lba']*512
+            disk.seek(offset)
+            label, readme = disk.read(32), disk.read(32)
+            disk.seek(offset)
+            disk.write(readme+label)
+        self.assertEqual(self.lib.rw_host_open(str(self.image).encode(), 3), 0)
+        # Test reset starts at 1. Setup, unmount and mount add three.
+        for _ in range(32768-4):
+            self.assertEqual(self.lib.media_unmount(), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(4096, r'S:\README.TXT'), b'README  TXT')
+        self.call(0x1c, error=18)
+        self.assertEqual(self.first(4096, r'S:\*.TXT'), b'README  TXT')
+        self.assertEqual(self.next_name(4096), b'HIGH    TXT')
+        self.call(0x1c, error=18)
+        self.clean()
+
+    def test_full_fixed_root_ends_at_last_slot(self):
+        self.assertEqual(self.lib.media_unmount(), 0)
+        self.lib.rw_host_close()
+        with self.image.open('r+b') as disk:
+            disk.seek(self.layout['root_lba']*512)
+            for i in range(512):
+                disk.write(entry(f'F{i:07}.TXT', 32))
+            # A sentinel immediately past the fixed root must never match.
+            disk.write(entry('OUTSIDE.TXT', 32))
+        self.assertEqual(self.lib.rw_host_open(str(self.image).encode(), 3), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        for i in range(512):
+            name = self.next_name(4096) if i else self.first(4096)
+            self.assertEqual(name, f'F{i:07}TXT'.encode())
+            if i == 510:
+                self.data[8192:8213] = self.data[4096:4117]
+        self.call(0x1c, error=18)
+        self.assertEqual(self.next_name(8192), b'F0000511TXT')
+        self.call(0x1c, error=18)
+
     def test_fixed_root_create_read_rename_delete(self):
         off=self.created();self.write(off,b'FAT16 DOS callbacks')
         self.call(6,di=off)

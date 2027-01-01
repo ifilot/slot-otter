@@ -126,12 +126,13 @@ independent comparison. Default mode detects it and retries/stops. CRC and
 status alone cannot provide the same evidence as exact readback.
 
 Native XCOPY tests use separately supplied licensed DOS tools on a private BIOS
-FAT16 HDD. They copy a 400 KiB file, zero/sector/cluster/64 KiB boundary sizes,
-30 files, nested and empty directories; check both policies and read-only
-refusal; compare all bytes, timestamps/attributes; reboot and copy back; and
-check the filesystem independently. DOS5's empty-directory traversal can leave
-exit=1 on both HDD-only and SD copies; the tests require matching control codes
-and exact independent contents rather than hiding arbitrary failures.
+FAT16 HDD. They copy a 400 KiB file and a 64-file tree with nested and empty
+directories, including files around sector, cluster and 64 KiB boundaries.
+Tests check both write policies, read-only refusal, timestamps and attributes.
+They compare complete trees on SD and on the HDD before and after a read-only
+reboot and check each filesystem independently. DOS 5 can return exit code 1
+after traversing an empty directory. The SD copy must match the HDD control
+exit code, paths and bytes.
 
 Remaining opportunities include reducing repeated full-chain work across DOS
 calls and a measured assembly byte-transfer loop retaining settling accesses.
@@ -274,9 +275,10 @@ The complete host suite runs once before mutation checks; standalone invocation
 of mutations.py still runs it unless its caller supplies --skip-suite. Builds,
 packaging and evidence publication remain ordered dependencies. Runtime tests
 use the normal DOSBox core and a fixed 3,000,000-cycle execution budget, except for
-the legacy read-only floppy harness and native CRC/ABI probe, which use
+the legacy read-only floppy harness, native CRC/ABI probe and XCOPY, which use
 300,000 (the read-only harness formerly used 15,000).
-DOS 6.22 exceeds this harness's 45-second boot deadline at 3,000,000; a
+The XCOPY boots also use 300,000 to limit boot time during parallel runs.
+DOS 6.22 exceeds the read-only harness's 45-second boot deadline at 3,000,000; a
 standalone run with a longer deadline passes, and 300,000 completes promptly. These budgets are not XT clock rates or cycle-exact
 hardware timing. Fault models retain their register-access delays and
 BIOS-tick timeout cases, which are exercised by the full validation run.
