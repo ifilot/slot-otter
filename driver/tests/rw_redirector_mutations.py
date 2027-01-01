@@ -9,6 +9,22 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
+    ('lose the first root slot when the generation rolls over', 'REDIR.C',
+     'return (v ^ 1) & 15;', 'return v & 15;',
+     'test_fat16_redirector.Fat16RedirectorTests.test_first_root_slot_at_generation_rollover'),
+    ('forget unrelated short directory removals', 'RWOPS.C',
+     '++small_removals;', 'small_removals=0;',
+     'test_displaced_wide_search_survives_small_removal'),
+    ('displace an ancestor during a nested move', 'REDIR.C',
+     'hint=&hints[depth];', 'hint=&hints[depth%16];',
+     'test_nested_move_resumes_after_257_removals'),
+    ('reuse deleted directory identity', 'RWOPS.C', 'retire_directory(parent);',
+     'if (0) retire_directory(parent);', 'test_removed_directory_never_returns_replacement_entries'),
+    ('truncate a cold directory search', 'REDIR.C', 'hint=search_hint(parent);\n    age=',
+     'hint=search_hint(parent);\n    if (!hint) return error(E_NOMORE);\n    age=',
+     'test_distinct_directory_searches_resume_independently'),
+    ('forget removed clusters after cache pressure', 'REDIR.C', 'removed[(U16)media_epoch % REMOVALS]=parent;',
+     'removed[(U16)media_epoch % REMOVALS]=0;', 'test_evicted_searches_across_directory_removal'),
     ('restart every writable read','REDIR.C','if (!rw_read_serial || file->read_serial!=rw_read_serial ||',
      'if (1 || file->read_serial!=rw_read_serial ||',
      'test_read_cache.Fat32ReadCacheTests.test_sequential_read_walk_and_metadata_budget'),

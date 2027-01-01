@@ -219,6 +219,15 @@ int CALLEE fs_next(DirCursor *cursor, U8 entry[32]) {
         p=cached_sector(fs_dir_lba(cursor->cluster,cursor->slot),
                         directory_cache,1,&directory_next);
         if (!p) return -1;
+        if (!entry) {
+            /* Readability check. Scan just the first byte of each record
+             * in this sector and stop at the FAT end marker. */
+            do {
+                if (!p[(cursor->slot%16)*32]) { cursor->cluster=0; return 1; }
+                ++cursor->slot;
+            } while (cursor->slot%16);
+            continue;
+        }
         memcpy(entry,p+(cursor->slot%16)*32,32);
         ++cursor->slot;
         if (!entry[0]) { cursor->cluster = 0; return 1; }

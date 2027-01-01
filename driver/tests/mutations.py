@@ -15,11 +15,21 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CASES = [
+    ("truncate the generation of a large directory", "REDIR.C",
+     "((U16)media_epoch&0x7fff)!=stamp", "((U16)media_epoch&15)!=(stamp&15)",
+     "test_redirector.RedirectorTests.test_large_search_rejects_stale_record_after_eight_remounts"),
+    ("publish a partial listing before a read fault", "REDIR.C",
+     "if (fs_next(&check,0)<0)", "if (0 && fs_next(&check,0)<0)",
+     "test_redirector.RedirectorTests.test_wildcard_rejects_unreadable_tail_before_first_match"),
+    ("skip saved search checksum", "REDIR.C", "if ((token>>28)!=search_check(",
+     "if (0 && (token>>28)!=search_check(", "test_redirector.RedirectorTests.test_corrupt_cookie"),
+    ("ignore saved cluster position", "REDIR.C", "while (hops<cursor.hops)", "while (0 && hops<cursor.hops)",
+     "test_redirector.RedirectorTests.test_replay_saved_position_across_fat_link"),
     ("allow writes", "REDIR.C", "if ((mode&3)!=0)", "if (0)",
      "test_redirector.RedirectorTests.test_read_only_open_actions_and_mutations"),
     ("skip removal checks", "REDIR.C", "if (sd_check_media())", "if (0)",
      "test_redirector.RedirectorTests.test_removal_and_identity_change_reject_cached_reads"),
-    ("keep stale search generation", "REDIR.C", "++media_epoch", "media_epoch+=0",
+    ("keep stale search generation", "REDIR.C", "media_online=0; ++media_epoch", "media_online=0; media_epoch+=0",
      "test_redirector.RedirectorTests.test_mount_generation_and_empty_slot_recovery"),
     ("lose reference counts", "REDIR.C", "get16(sft)-1", "0",
      "test_redirector.RedirectorTests.test_capacity_reference_counts_and_slot_reuse"),

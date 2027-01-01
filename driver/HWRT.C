@@ -9,6 +9,7 @@
 #include <dir.h>
 #include <io.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <process.h>
 #include "RWSD.H"
 #include "KITHASH.H"
@@ -21,6 +22,7 @@ static unsigned long started, phase_started;
 static const char *phase_name;
 static void report(void);
 static void stop(int code);
+static void copy_summary(void);
 static unsigned long ticks(void) {
     volatile unsigned far *clock=(volatile unsigned far *)MK_FP(0x40,0x6c);
     unsigned hi,lo;
@@ -117,6 +119,7 @@ static void stop(int code) {
     int bad;
     if(phase_name) timing(phase_name,phase_started);
     timing("total",started);
+    if(!code) copy_summary();
     message("HWRT RESULT: %s checks=%u ERRORLEVEL=%u\n",code?"STOP/FAIL":"PASS",sequence,code);
     if(code) message("STOP: retain this log and last checkpoint. Reboot; re-image before new writes.\n");
     bad=ferror(logfile); if(fclose(logfile)) bad=1; logfile=0;
@@ -221,10 +224,27 @@ static void stream(const char *name,unsigned long length,unsigned seed,int writi
     else check(request(0x3f00,h,1,(unsigned)buffer)==0,"persisted file EOF exact");
     check(request(0x3e00,h,0,0)>=0,"close streamed file");
 }
+#include "HWCOPY.C"
+
+static void copy_summary(void) {
+    if(!copy_passed) return;
+    message("\n  SLOT-OTTER   /   HWRT " OTTER_VERSION_TEXT "   /   DIRECTORY AND COPY CHECKS\n");
+    message("  ------------------------------------------------------------------\n");
+    if(removed_dirs) {
+        message("  PASS   Saved searches          256 distinct directories resumed\n");
+        message("  PASS   Abandoned searches       32 left open by a DOS child\n");
+        message("  PASS   Recursive copy           54 root files + 3 nested files\n");
+        message("  PASS   Deep move               257 removals before TAIL.DAT\n");
+    }
+    message("  PASS   Source and copy          %u files each, %lu bytes each\n",
+            copied_files,copied_bytes);
+    message("  PASS   Moved tree               16 levels, 241 leaves, tail intact\n");
+    message("  ------------------------------------------------------------------\n");
+}
 static void verify(void) {
     unsigned i,n,bad=0;
     int h;
-    check(exact("S:\\RWTEMP\\DONE.TAG","OTTER RW RESULTS v1\r\n"),"completed test marker before verification");
+    check(exact("S:\\RWTEMP\\DONE.TAG","OTTER RW RESULTS v2\r\n"),"completed test marker before verification");
     h=opened("S:\\RWTEMP\\DATA.BIN",0); check(h>=0,"open core API result");
     n=request(0x3f00,h,sizeof(buffer),(unsigned)buffer);
     check(n==1924,"core API result size after reboot/remount");
@@ -345,9 +365,10 @@ static void finish_test(void) {
     stream("S:\\RWTEMP\\FF.BIN",1025UL,1,0);
     stream("S:\\RWTEMP\\LARGE.BIN",70000UL,2,0);
     originals();
+    copy_test(); copy_verify();
     h=request(0x3c00,0,0,(unsigned)"S:\\RWTEMP\\DONE.TAG");
     check(h>=0,"create completion marker only after verification");
-    check(request(0x4000,h,21,(unsigned)"OTTER RW RESULTS v1\r\n")==21,"write completion marker");
+    check(request(0x4000,h,21,(unsigned)"OTTER RW RESULTS v2\r\n")==21,"write completion marker");
     check(request(0x6800,h,0,0)>=0,"commit completion marker");
     check(request(0x3e00,h,0,0)>=0,"close completion marker");
 }
@@ -361,7 +382,7 @@ static void swap(void) {
     message("ACTION: reinsert SAME test card; press ENTER when inserted.\n"); getchar();
     control(&r,2); check(!r.x.cflag,"explicit remount after insertion");
     check(exact("S:\\RW.TAG","OTTER RESIDENT WRITE KIT v1\r\n"),"supplied kit image marker after swap (not unique card identity)");
-    verify(); originals();
+    verify(); copy_verify(); originals();
 }
 int main(int argc,char **argv) {
     union REGS r;
@@ -372,6 +393,7 @@ int main(int argc,char **argv) {
     /* Private self-exec child exits with raw DOS handles/lock. It precedes
      * logging and the normal zero-open-handle guard deliberately. */
     if(argc==2 && !strcmp(argv[1],"/CHILD")) return process_exit_child();
+    if(argc==2 && !strcmp(argv[1],"/WARM")) return abandon_searches();
     started=ticks();
     if(strlen(argv[0])>=sizeof(tester_path)) return 2;
     strcpy(tester_path,argv[0]);
@@ -420,7 +442,7 @@ int main(int argc,char **argv) {
         /* mkdir in the probe also refuses any unfinished prior RWTEMP. */
         hardware_phase("core DOS file APIs"); api_probe(1,argv); finish_test();
         hardware_phase("final saved-data verification"); verify();
-    } else if(mode==3) { hardware_phase("saved-data verification"); verify(); originals(); }
+    } else if(mode==3) { hardware_phase("saved-data verification"); verify(); copy_verify(); originals(); }
     else if(mode==4) {
         hardware_phase("stress allocation, write, verify and deletion");
         verify();

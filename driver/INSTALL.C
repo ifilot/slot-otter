@@ -63,15 +63,27 @@ static int far command_line(void) {
     U8 far *psp=(U8 far *)MK_FP(_psp,0);
     U16 i, length=psp[0x80];
     int count=1;
-    if (length>126) length=126;
+    /* EXEC can use the full PSP tail through byte FFh. Do not silently
+     * drop the last byte of a switch or accept an oversized prefix. */
+    if (length>=sizeof(command_tail)) return -1;
     for (i=0;i<length;++i) command_tail[i]=psp[0x81+i];
     command_tail[length]=0;
     for (i=0;;) {
         while (command_tail[i]==' ' || command_tail[i]=='\t') command_tail[i++]=0;
         if (!command_tail[i]) return count;
         if (count==MAX_ARGUMENTS) return -1;
-        arguments[count++]=command_tail+i;
-        while (command_tail[i] && command_tail[i]!=' ' && command_tail[i]!='\t') ++i;
+        /* Accept quoted whole switches, as the former CRT parser did.
+         * Reject malformed or joined tokens before installing anything. */
+        if (command_tail[i]=='"') {
+            arguments[count++]=command_tail+(++i);
+            while (command_tail[i] && command_tail[i]!='"') ++i;
+            if (!command_tail[i]) return -1;
+            command_tail[i++]=0;
+            if (command_tail[i] && command_tail[i]!=' ' && command_tail[i]!='\t') return -1;
+        } else {
+            arguments[count++]=command_tail+i;
+            while (command_tail[i] && command_tail[i]!=' ' && command_tail[i]!='\t') ++i;
+        }
     }
 }
 static void far text(const char *value) {

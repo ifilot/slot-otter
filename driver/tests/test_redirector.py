@@ -10,7 +10,9 @@ import pathlib
 import struct
 import tempfile
 import unittest
-from fixture import create, TEXT, BIG
+import fat16_fixture
+from search_fixture import install_tree
+from fixture import create, entry, TEXT, BIG, RESERVED
 from support import library
 
 
@@ -220,17 +222,184 @@ class RedirectorTests(unittest.TestCase):
         self.path("S:\\MISSING\\*.*"); self.call(0x19, error=3)
         self.path("S:\\"); self.call(0x19, error=3)
 
-    def test_search_eviction_and_corrupt_cookie(self):
-        self.first(8192)
+    def test_exact_lookups_leave_all_wildcard_cursors_available(self):
         for i in range(32):
-            self.first(8256 + i * 64)
-        self.pointer(8192); self.call(0x1c, error=18)
+            self.assertEqual(self.first(8192 + 64*i, r"S:\??????.TXT"), b"README  TXT")
+        for _ in range(33):
+            self.assertEqual(self.first(4096, r"S:\README.TXT"), b"README  TXT")
+            self.call(0x1c, error=18)
+            self.path(r"S:\MISSING.TXT"); self.call(0x19, error=18)
+            self.path(r"S:\*.XYZ"); self.call(0x19, error=18)
+        for i in range(32):
+            offset = 8192 + 64*i
+            self.pointer(offset); self.call(0x1c)
+            self.assertEqual(bytes(self.data[offset+21:offset+32]), b"EMPTY   TXT")
+
+    def test_completed_child_searches_do_not_evict_parent(self):
+        self.first(8192)
+        for _ in range(40):
+            self.assertEqual(self.first(8256, r"S:\SUBDIR\*.TXT"), b"INNER   TXT")
+            self.call(0x1c, error=18)
+            self.path(r"S:\SUBDIR\*.BIN"); self.call(0x19, error=18)
+        self.pointer(8192); self.call(0x1c)
+        self.assertEqual(bytes(self.data[8192+21:8192+32]), b"EMPTY   TXT")
+
+    def test_abandoned_wildcards_and_saved_searches(self):
+        for i in range(65):
+            self.first(8192 + i*64)
+        for i in reversed(range(65)):
+            offset = 8192 + i*64
+            self.pointer(offset); self.call(0x1c)
+            self.assertEqual(bytes(self.data[offset+21:offset+32]), b"EMPTY   TXT")
+
+    def test_corrupt_cookie(self):
         self.first(8192)
         original = bytes(self.data[8192:8192 + 21])
-        for offset, value, size in ((13, 32, 2), (15, 0, 4), (19, 0, 2)):
+        for offset in range(13, 21):
             self.data[8192:8192 + 21] = original
-            self.put(self.data, 8192 + offset, value, size)
-            self.call(0x1c, error=18)
+            self.data[8192 + offset] ^= 0x40
+            self.call(0x1c, error=13)
+        self.data[8192:8192 + 21] = original
+        self.call(0x1c)
+
+    def test_cold_resume_checks_directory_and_read_errors(self):
+        self.assertEqual(self.lib.media_unmount(), 0)
+        layout = fat16_fixture.prepare(self.image)
+        install_tree(self.work, str(self.image)+'@@1048576', 64)
+        self.hash = hashlib.sha256(self.image.read_bytes()).digest()
+        self.assertEqual(self.lib.test_open(str(self.image).encode()), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.first(4096, r'S:\SUBDIR\*.*', 0x37)
+        for i in range(64):
+            self.first(8192+i*64, f'S:\\D{i:03}\\*.*', 0x37)
+        self.pointer(8192); self.call(0x1c)
+        self.assertEqual(bytes(self.data[8213:8224]), b'..         ')
+        # Damage both nibbles so the parity check survives. Reject cluster
+        # 1 (reserved) and 4 (README.TXT) before using them as directories.
+        self.pointer(4096)
+        saved = bytes(self.data[4096:4117])
+        for delta in (2, 7):
+            self.data[4096:4117] = saved
+            self.data[4096+13] ^= delta
+            self.data[4096+16] ^= delta << 4
+            self.call(0x1c, error=13)
+        self.data[4096:4117] = saved
+        self.lib.fs_invalidate()
+        C.c_uint32.in_dll(self.lib, 'fault_lba').value = layout['data']+layout['spc']
+        C.c_int.in_dll(self.lib, 'fault_code').value = 30
+        self.call(0x1c, error=30)
+
+    def test_last_slot_of_fat16_root(self):
+        # The FAT16 root has slots beyond the first cluster's worth of entries.
+        self.assertEqual(self.lib.media_unmount(), 0)
+        layout = fat16_fixture.prepare(self.image)
+        with self.image.open('r+b') as disk:
+            disk.seek(layout['root_lba']*512+510*32)
+            disk.write(entry('LAST1.DAT',32)+entry('LAST2.DAT',32))
+            disk.seek(layout['root_lba']*512+9*32)
+            disk.write((b'\xe5'+bytes(31))*501)
+        self.hash = hashlib.sha256(self.image.read_bytes()).digest()
+        self.assertEqual(self.lib.test_open(str(self.image).encode()), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(4096, r'S:\*.DAT'), b'LAST1   DAT')
+        self.call(0x1c)
+        self.assertEqual(bytes(self.data[4117:4128]), b'LAST2   DAT')
+        self.call(0x1c, error=18)
+
+    def test_large_fat32_positions(self):
+        # Force the FAT32 walker past ordinal 65535 without creating 64K files.
+        self.assertEqual(self.lib.media_unmount(), 0)
+        layout = create(self.image)
+        first = 1000
+        with self.image.open('r+b') as disk:
+            for fat in (layout['start']+RESERVED,layout['start']+RESERVED+layout['fatsz']):
+                disk.seek(fat*512+2*4)
+                disk.write(struct.pack('<I', first))
+                disk.seek(fat*512+first*4)
+                disk.write(struct.pack('<4096I', *range(first+1,first+4096), 0x0fffffff))
+            disk.seek((layout['data']+first-2)*512)
+            disk.write((b'\xe5'+bytes(31))*(65536-16))
+            disk.write(entry('WIDE1.DAT',32)+entry('WIDE2.DAT',32)+bytes(32))
+        self.hash = hashlib.sha256(self.image.read_bytes()).digest()
+        self.assertEqual(self.lib.test_open(str(self.image).encode()), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(4096, r'S:\*.DAT'), b'WIDE1   DAT')
+        # An out-of-cluster slot must be rejected with or without a hint.
+        # Toggle the matching checksum bit so the range check runs.
+        saved = bytes(self.data[4096:4117])
+        self.data[4096+17] ^= 16
+        self.data[4096+16] ^= 16
+        self.call(0x1c, error=13)
+        self.data[4096:4117] = saved
+        self.first(8192)  # Lose the seek hint before restoring the saved search.
+        self.pointer(4096); self.call(0x1c)
+        self.assertEqual(bytes(self.data[4117:4128]), b'WIDE2   DAT')
+        self.call(0x1c, error=18)
+
+    def test_large_search_rejects_stale_record_after_eight_remounts(self):
+        # Sparse 128-sector clusters previously left only four generation
+        # bits above the high slot number. Don't read the 4 GiB holes.
+        self.assertEqual(self.lib.media_unmount(), 0)
+        image = self.work/'wide.img'
+        layout = create(image, spc=128)
+        first = 1000
+        with image.open('r+b') as disk:
+            for fat in (layout['start']+RESERVED, layout['start']+RESERVED+layout['fatsz']):
+                disk.seek(fat*512+2*4)
+                disk.write(struct.pack('<I', first))
+                disk.seek(fat*512+first*4)
+                disk.write(struct.pack('<33I', *range(first+1,first+33), 0x0fffffff))
+            disk.seek((layout['data']+(first-2)*128)*512)
+            disk.write((b'\xe5'+bytes(31))*(65536-2048))
+            disk.write(entry('WIDE1.DAT',32)+entry('WIDE2.DAT',32)+bytes(32))
+        self.assertEqual(self.lib.test_open(str(image).encode()), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(4096, r'S:\*.DAT'), b'WIDE1   DAT')
+        saved = bytes(self.data[4096:4117])
+        self.first(8192)
+        self.pointer(4096); self.call(0x1c)
+        self.assertEqual(bytes(self.data[4117:4128]), b'WIDE2   DAT')
+        self.call(0x1c, error=18)
+        for cycle in range(8):
+            self.assertEqual(self.lib.media_unmount(), 0)
+            self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(8192, r'S:\*.DAT'), b'WIDE1   DAT')
+        self.data[4096:4117] = saved
+        self.pointer(4096); self.call(0x1c, error=18)
+        self.pointer(8192); self.call(0x1c)
+        self.assertEqual(bytes(self.data[8213:8224]), b'WIDE2   DAT')
+
+    def test_replay_saved_position_across_fat_link(self):
+        self.assertEqual(self.first(4096, r'S:\*.COM'), b'HELLO   COM')
+        self.first(8192)  # Return the shared seek hint to the first cluster.
+        self.pointer(4096); self.call(0x1c, error=18)
+        self.lib.fs_invalidate()
+        C.c_uint32.in_dll(self.lib, 'fault_lba').value = self.layout['start'] + 32
+        C.c_int.in_dll(self.lib, 'fault_code').value = 30
+        self.call(0x1c, error=30)
+
+    def test_wildcard_rejects_unreadable_tail_before_first_match(self):
+        # DOS 5 XCOPY treats a failed FindNext like EOF. Fail FindFirst
+        # while no partial list has been published, even across a FAT link.
+        C.c_uint32.in_dll(self.lib, "fault_lba").value = self.layout["data"] + 8
+        C.c_int.in_dll(self.lib, "fault_code").value = 30
+        self.assertEqual(self.first(8192, r"S:\README.TXT"), b"README  TXT")
+        saved = bytes(self.data[8213:8245])
+        self.path(r"S:\*.*")
+        self.call(0x19, error=30)
+        self.assertEqual(bytes(self.data[8213:8245]), saved)
+        self.call(0x19, error=21)
+
+    def test_findnext_io_error_is_not_end_of_directory(self):
+        self.first(8192, r"S:\*.*", 0x37)
+        self.lib.fs_invalidate()  # Inject a new failure after the initial scan.
+        # The seventh file is in the second cluster after deleted/LFN slots.
+        C.c_uint32.in_dll(self.lib, "fault_lba").value = self.layout["data"] + 8
+        C.c_int.in_dll(self.lib, "fault_code").value = 30
+        for _ in range(6):
+            self.call(0x1c)
+        self.call(0x1c, error=30)
+        self.call(0x1c, error=21)
 
     def test_mount_generation_and_empty_slot_recovery(self):
         self.first(8192); self.cds[:10] = b"S:\\SUBDIR\0"

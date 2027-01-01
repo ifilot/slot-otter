@@ -47,11 +47,21 @@ typedef struct {
 #define FILE_CURSOR(f) ((f)->cursor)
 #endif
 static OpenFile files[MAX_OPEN];
-#define MAX_SEARCH 32
-typedef struct { DirCursor cursor; U32 serial, epoch; } Search;
-static Search searches[MAX_SEARCH];
-static U16 next_search;
-static U32 search_serial;
+/* Keep the current directory at each depth during a recursive walk.
+ * A child cannot displace an ancestor, even after enough removals to
+ * exhaust the history. Each component needs at least a byte and a
+ * separator. Slot zero is for resumed searches with no cached path. */
+typedef struct { U32 parent,cluster; U16 hops,stamp; } SearchHint;
+#define HINTS (PATH_MAX/2+1)
+static SearchHint hints[HINTS];
+#ifdef RW_DRIVER
+/* DOS gives no FindClose. Record successful directory removals, not opens,
+ * so a stale search cannot follow a freed cluster into a replacement. */
+#define REMOVALS 256
+static U32 removed[REMOVALS];
+static U16 removal_count,small_removals;
+static void CALLEE retire_directory(U32 parent);
+#endif
 /* Lookup consumes the path before writing its result; traversal uses its own
  * local entry. ENTRY's busy guard prevents another dispatch using this scratch. */
 static union { char path[PATH_MAX]; U8 entry[32]; } scratch;
@@ -99,7 +109,9 @@ static U16 open_count(void) {
 }
 static void offline(void) {
     media_online=0; ++media_epoch;
+    memset(hints,0,sizeof(hints));
 #ifdef RW_DRIVER
+    removal_count=small_removals=0;
     /* Remember a lost dirty session before invalidating it. Discovery may
      * notice a removed card before /UNLOAD reaches the commit phase. */
     if (rw_dirty_session()) unload_blocked=1;
@@ -270,23 +282,59 @@ static int read_file(U8 FAR *sft) {
     return result ? filesystem_error() : success();
 }
 
-static void CALLEE load_cursor(U8 FAR *dta, DirCursor *cursor) {
-    *cursor=searches[get16(dta+13)].cursor;
+/* DTA bytes 13..20: cluster, check nibble, position and a 15-bit
+ * generation. For the first 65536 slots store the parent and ordinal.
+ * Beyond that use the actual cluster and slot. The high bit selects
+ * the format, so cluster size never takes bits from the generation. */
+#define DIRECT_CURSOR 1UL  /* reserved cluster, never a directory */
+static U16 CALLEE search_check(U32 parent,U16 index,U16 stamp) {
+    U16 v=(U16)parent ^ (U16)(parent>>16) ^ index ^ stamp;
+    v^=v>>8; v^=v>>4;
+    /* The all-zero record means an exact lookup. At generation zero,
+     * FAT16 root slot zero must still carry a continuation. */
+    return (v ^ 1) & 15;
 }
-static void CALLEE save_cursor(U8 FAR *dta, DirCursor *cursor) {
-    searches[get16(dta+13)].cursor=*cursor;
+static SearchHint *CALLEE search_hint(U32 parent) {
+    U16 i;
+    for (i=0;i<HINTS;++i)
+        if (hints[i].parent==parent) return &hints[i];
+    return 0;
 }
-static int CALLEE find_next(U8 FAR *dta) {
-    DirCursor cursor;
+static void CALLEE save_search(U8 FAR *dta,U32 parent,DirCursor *cursor,U16 depth) {
+    SearchHint *hint=search_hint(parent);
+    U32 pos,base=parent==ROOT16 ? 0 : parent;
+    U16 stamp=(U16)media_epoch & 0x7fff;
+    if (parent!=DIRECT_CURSOR) {
+        if (depth) {
+            /* A rename can move the same directory to a different depth. */
+            if (hint) hint->parent=0;
+            hint=&hints[depth];
+        } else if (!hint) hint=&hints[0];
+        hint->parent=parent; hint->cluster=cursor->cluster;
+        hint->hops=cursor->hops; hint->stamp=stamp;
+    }
+    pos=((U32)cursor->hops<<(fs_spc_shift+4)) + (cursor->slot-1);
+    if (parent==DIRECT_CURSOR || pos>>16) {
+        base=cursor->cluster; pos=cursor->slot-1;
+        stamp|=0x8000;
+    }
+    put32(dta+13,base | ((U32)search_check(base,(U16)pos,stamp)<<28));
+    put16(dta+17,(U16)pos); put16(dta+19,stamp);
+}
+#ifdef RW_DRIVER
+static void CALLEE retire_directory(U32 parent) {
+    SearchHint *hint=search_hint(parent);
+    if (hint) hint->parent=0;
+    ++media_epoch;
+    removed[(U16)media_epoch % REMOVALS]=parent;
+    if (removal_count<REMOVALS) ++removal_count;
+}
+#endif
+static int CALLEE find_match(U8 FAR *dta, DirCursor *cursor, U32 parent, U16 depth) {
     U16 i;
     U8 attr;
     int result, match;
-    U16 slot=get16(dta+13);
-    if (slot>=MAX_SEARCH || get16(dta+19)!=0x4f54 ||
-        searches[slot].serial!=get32(dta+15) || searches[slot].epoch!=media_epoch)
-        return error(E_NOMORE);
-    load_cursor(dta, &cursor);
-    while ((result=fs_next(&cursor, entry))==0) {
+    while ((result=fs_next(cursor, entry))==0) {
         attr=entry[11];
         if (attr&8) {
             if (!(dta[12]&8)) continue;
@@ -297,7 +345,7 @@ static int CALLEE find_next(U8 FAR *dta) {
         for (i=0; i<11; ++i)
             if (dta[i+1]!='?' && dta[i+1]!=entry[i]) { match=0; break; }
         if (!match) continue;
-        save_cursor(dta, &cursor);
+        if (parent) save_search(dta,parent,cursor,depth);
         /* DOS expects a raw FAT directory entry at +21, not a public DTA. */
         for (i=0; i<32; ++i) dta[21+i]=entry[i];
 #ifdef RW_DRIVER
@@ -308,28 +356,122 @@ static int CALLEE find_next(U8 FAR *dta) {
         for (i=0; i<32; ++i) dos_sda[dos_found_offset+i]=dta[21+i];
         return success();
     }
-    save_cursor(dta, &cursor);
-    return result<0 ? filesystem_error() : error(E_NOMORE);
+    if (result<0) return filesystem_error();
+    return error(E_NOMORE);
+}
+static int CALLEE find_next(U8 FAR *dta) {
+    U32 token=get32(dta+13),parent=token&0x0fffffffUL;
+    U16 index=get16(dta+17),stamp=get16(dta+19);
+    U32 pos=index;
+    U16 hops=0,age;
+    SearchHint *hint;
+    DirCursor cursor;
+    if (!token && !index && !stamp) return error(E_NOMORE);
+    if ((token>>28)!=search_check(parent,index,stamp)) return error(E_INVALID);
+    if (stamp & 0x8000) {
+        U16 i;
+        /* The first wildcard read already walked this chain to its end.
+         * Resume directly even if a different search displaced the hint.
+         * Direct records always point beyond slot 65535. A small directory
+         * cannot own such a record, and directory chains never shrink. */
+        if (!fs_valid(parent) || index>=((U16)volume.spc<<4)) return error(E_INVALID);
+        stamp&=0x7fff;
+        cursor.cluster=parent; cursor.slot=index+1; cursor.hops=0;
+        for (i=0;i<HINTS;++i) {
+            hint=&hints[i];
+            if (hint->parent && hint->cluster==parent && hint->stamp==stamp) {
+                cursor.hops=hint->hops;
+                return find_match(dta,&cursor,hint->parent,0);
+            }
+        }
+        if (((U16)media_epoch&0x7fff)!=stamp) {
+#ifdef RW_DRIVER
+            if (!removal_count) return error(E_NOMORE);
+            age=((U16)media_epoch-stamp)&0x7fff;
+            if (age>small_removals) return error(E_INVALID);
+#else
+            return error(E_NOMORE);
+#endif
+        }
+        return find_match(dta,&cursor,DIRECT_CURSOR,0);
+    }
+    if (!parent && volume.fat_bits==16) parent=ROOT16;
+    hint=search_hint(parent);
+    age=((U16)media_epoch-stamp)&0x7fff;
+    if (age && (!hint || hint->stamp!=stamp)) {
+#ifdef RW_DRIVER
+        /* The journal is cleared on media change. Fail closed if too old
+         * to prove that the directory has stayed allocated. */
+        if (age>removal_count)
+            return error(removal_count==REMOVALS ? E_INVALID : E_NOMORE);
+        while (age) {
+            --age;
+            if (removed[((U16)media_epoch-age)%REMOVALS]==parent)
+                return error(E_NOMORE);
+        }
+#else
+        return error(E_NOMORE);
+#endif
+    }
+    /* The saved first cluster is caller data. On a cold resume check
+     * the directory's self-reference before following any cached position. */
+    if (!hint && parent!=volume.root) {
+        int result;
+        if (!fs_valid(parent)) return error(E_INVALID);
+        cursor.cluster=parent; cursor.hops=cursor.slot=0;
+        result=fs_next(&cursor,entry);
+        if (result<0) return filesystem_error();
+        if (result || entry[11]!=16 || memcmp(entry,".          ",11) ||
+            fs_entry_cluster(entry)!=parent) return error(E_INVALID);
+    }
+    cursor.cluster=parent;
+    if (parent==ROOT16) {
+        if (pos>=volume.root_entries) return error(E_INVALID);
+        cursor.slot=index+1; cursor.hops=0;
+    } else {
+        cursor.slot=((U16)pos & (((U16)volume.spc<<4)-1))+1;
+        cursor.hops=(U16)(pos>>(fs_spc_shift+4));
+    }
+    if (hint && hint->hops<=cursor.hops) {
+        cursor.cluster=hint->cluster;
+        hops=hint->hops;
+    }
+    while (hops<cursor.hops) {
+        fs_error=0;
+        cursor.cluster=fs_fat_entry(cursor.cluster);
+        if (fs_error) return filesystem_error();
+        if (!fs_valid(cursor.cluster)) return error(E_INVALID);
+        ++hops;
+    }
+    return find_match(dta, &cursor, parent, 0);
 }
 static int find_first(U8 FAR *dta) {
     U32 parent;
     U8 pattern[11];
-    U16 i;
+    U16 i, wild=0, depth=0;
     char leaf[13];
     DirCursor cursor;
     if (fs_parent(path, &parent, leaf)) return filesystem_error();
     if (!leaf[0] || fs_pattern(leaf, pattern, 1)) return error(E_PATH);
     dta[0]=0x80|drive_number;
-    for (i=0; i<11; ++i) dta[i+1]=pattern[i];
+    /* fs_pattern expands '*' to question marks. An exact 8.3 lookup is
+     * complete after one match and must never evict a directory walk. */
+    for (i=0; i<11; ++i) {
+        dta[i+1]=pattern[i];
+        if (pattern[i]=='?') wild=1;
+    }
     dta[12]=dos_sda[dos_attr_offset];
     cursor.cluster=parent; cursor.slot=cursor.hops=0;
-    put16(dta+13,next_search); put32(dta+15,++search_serial);
-    put16(dta+19,0x4f54);
-    searches[next_search].serial=search_serial;
-    searches[next_search].epoch=media_epoch;
-    next_search=(next_search+1)%MAX_SEARCH;
-    save_cursor(dta, &cursor);
-    return find_next(dta);
+    if (wild) {
+        DirCursor check=cursor;
+        /* MS-DOS 5 masks a failed FindNext as normal exhaustion. Detect
+         * persistent media faults before publishing any wildcard result.
+         * Exact name lookups never need a second result. */
+        if (fs_next(&check,0)<0) return filesystem_error();
+        for (i=0;path[i];++i)
+            if (path[i]=='\\' && path[i+1]!='\\') ++depth;
+    } else for (i=13; i<21; ++i) dta[i]=0;
+    return find_match(dta, &cursor, wild ? parent : 0, depth);
 }
 
 #ifdef RW_DRIVER

@@ -60,13 +60,13 @@ Use the actual configured ISA base port instead of 330 if it differs; port
 values are hexadecimal. Installation must report verified read/write and a
 mounted card. Without /RW, OTTERSD installs read-only and write tests refuse
 to proceed. Use /RO to select read-only explicitly. Both modes use the same consolidated
-40,208-byte resident allocation. Use OTTERSD 1.2.0 and HWRT 1.2.0 from the SAME kit. Replace earlier executable
+42,576-byte resident allocation in this candidate. Use OTTERSD 1.3.0 and HWRT 1.3.0 from the SAME kit. Replace earlier executable
 files in your local kit directory; update any old AUTOEXEC.BAT command names.
 
 Keep the complete local directory for each card, and copy its logs to a
 separate labelled directory before starting the next card. /INFO prints the
 cached mounted CID, manufacturer/product/serial, capacity, driver/test versions
-and mount phase timings. Compare those records when relaying logs. HWRT 1.2.0 also prints DOS SPACE:
+and mount phase timings. Compare those records when relaying logs. HWRT 1.3.0 also prints DOS SPACE:
 the logical allocation-unit size, total/free counts and byte capacities.
 The 500 MiB image uses 4 KiB physical clusters but reports 8 KiB logical
 units to DOS, with free space rounded down by less than one logical unit.
@@ -103,6 +103,32 @@ attributes/timestamps, directory creation/removal, cross-directory moves,
 grown-directory wildcard deletion, 64 KiB-crossing buffers, process exit with
 unclosed handles/locks, interleaved allocation/reclamation, 70,000-byte new
 files, and all-zero/all-FF payloads. It preserves the original read fixtures.
+
+### Directory and copy checks in /TEST
+
+The extended tester creates its own fixtures under S:\RWTEMP. Use a fresh
+kit image and the matching HWRT.EXE. The new DONE.TAG result format is v2.
+Re-image the spare test card before a new run. Earlier v1 results cannot
+satisfy this verification.
+
+- HWRT saves 256 DOS searches in distinct directories at once. It resumes
+  them out of order, checks names and types, and requires the expected end
+  of each listing. A separate child exits with 32 unfinished searches.
+- While copying SRC to DST recursively, HWRT starts additional searches and
+  abandons them between file matches. It checks all 54 top-level files and
+  A, B and B\X with one ONE.DAT file each. Each tree must contain 57 files
+  and 28,274 bytes. HWRT checks every byte against the known pattern and
+  rejects extra files or trailing data.
+- HWRT moves IN to OUT by copying and deleting within the test volume.
+  It keeps the parent search open through 16 levels and 241 empty leaves.
+  After 257 removals it must still see TAIL.DAT. It verifies the copy before
+  deleting that file and checks that IN is gone.
+
+The test logs preparation, search and move progress to RWTEST.LOG. The
+large number of small directory operations can take time on a real machine.
+The summary appears after the final checks. Use /VERIFY after reboot to
+check both trees, the moved directory hierarchy and TAIL.DAT again without
+writing the card. /SWAP repeats these checks after reinsertion.
 
 Default writes are intentionally expensive: every 512-byte sector is CRC checked,
 waited to completion, read back with CRC, and compared exactly. Mount/commit
@@ -243,7 +269,7 @@ executable, or reboot, before loading the diagnostic build.
 ## Supported scope
 
 DOS handle-based file operations and short aliases are the qualification target.
-LFN creation, FAT12/16 SD volumes, SDSC cards, booting DOS from the SD card,
+LFN creation, FAT12 SD volumes, SDSC cards, booting DOS from the SD card,
 and general DOS server/network functions are outside this kit. Standard FCB
 wildcard deletion is covered; FCB record-I/O/process-abort lifecycle is not
 qualified. DOS 5 and 6.22 are the actual-kernel test targets. The resident source
@@ -299,7 +325,7 @@ the filesystem improvements or /NOVERIFY.
 ## Reclaim memory before running a game
 
 The installer releases its temporary code, heap and startup stack automatically.
-OTTERSD 1.2.0 retains 40,208 bytes of conventional memory including its PSP.
+This OTTERSD candidate retains 42,576 bytes of conventional memory including its PSP.
 `/UNMOUNT` makes the drive offline but does not reclaim that memory. `/UNLOAD`
 commits any closed-file changes, restores the drive's original DOS state and
 interrupt vector, and releases the entire resident memory block.

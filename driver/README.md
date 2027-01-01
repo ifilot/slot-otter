@@ -85,10 +85,31 @@ before that point cannot resume against a different card.
   tested; a 286 with 1 MiB is the current hardware target.
 - **Media:** SDHC/SDXC with 512-byte sectors; FAT16 or FAT32 in the first
   primary MBR partition, or as a superfloppy.
-- **Memory:** 40,208 bytes of conventional memory including the PSP, in either
+- **Memory:** 42,576 bytes of conventional memory including the PSP, in either
   access mode. Validation and packaging fail above 45,000 bytes. Resources include a
-  2,048-byte private stack, 16 open-file slots and 32 search cursors. DOS
-  FILES and process limits also apply.
+  2,048-byte private stack and 16 open-file slots. DOS FILES and process
+  limits also apply.
+- **Directory searches** store the directory and position in the caller's
+  DOS search record. There is no 32-directory ceiling. A saved search
+  should be discarded when changing media or deleting its directory.
+  A recursive walk keeps the current directory at each depth, so removing
+  descendants preserves the parent's position. Searches at the same depth
+  can displace each other from the cache. If a displaced search spans more
+  than 256 directory removals, the driver can no longer verify ownership
+  and reports error 13 (invalid data). Ordinary searches and file operations
+  do not consume the removal history.
+  Beyond 65,536 on-disk slots, the record stores the current cluster and
+  slot directly. A displaced record at this size also returns error 13 if
+  a directory large enough to contain that position has been removed.
+  Both formats use the same 15-bit generation. It repeats after 32,768
+  generation changes, counting removals and transitions offline (including
+  mount attempts). Never reuse a saved search after changing media.
+- **Read errors:** Before returning the first wildcard match, the driver
+  reads through the directory's end marker or last cluster. This adds work
+  for large directories. Exact lookups skip this check. MS-DOS 5 can hide
+  a later read failure as the end of a search, so programs should check the
+  DOS extended error (INT 21h, AH=59h) immediately after a failed FindNext.
+  Use `OTTERSD /STATUS` to check the driver's last error.
 
 File names are DOS 8.3 names or the 8.3 aliases of existing long names.
 Supported operations include creating, overwriting, appending, truncating
@@ -187,7 +208,7 @@ unchanged. Volumes above about 2 GiB still exceed what the call can report.
 | FASTIO.ASM | 8086 far memory copy and BIOS progress output |
 | INSTINT.ASM | Installer-only interrupt and segment helpers; discarded after loading |
 | PORTBODY.H | Shared, exhaustively tested option parser |
-| HWRT.C / TESTCHLD.C | Hardware tester, including its self-exec child mode |
+| HWRT.C / HWCOPY.C / TESTCHLD.C | Hardware tester, including its self-exec child mode |
 | installer_segments.py / tests/layout.py | Checks that installer segments are discarded and the startup reserve fits |
 
 | Directory | Contents |
@@ -224,7 +245,7 @@ developer kit.
 [DOSBox-VirtIsa](https://github.com/ifilot/dosbox-virtisa) ISA model. It runs:
 - read-only, command-line, EXEC and card-swap tests;
 - write-fault profiles and tester guards;
-- XCOPY from a BIOS hard disk at two cluster sizes and with each write policy;
+- recursive XCOPY in both directions on FAT16 and FAT32 with each write policy;
 - stress, memory and reboot tests on the final image, with independent
   content comparison and fsck.
 
@@ -244,6 +265,12 @@ Validation produces developer kits with HWRT and test fixtures:
 the card's CID, capacity, versions, source identifier, timings and
 diagnostics. Save each card's logs under `logs/<card-name>/`. Results from an
 earlier build do not carry over to a new one.
+
+The extended `HWRT /TEST /ERASE` checks 256 simultaneous searches, a
+57-file recursive copy after a child abandons its searches, and a move
+with 257 directory removals before the last file. Use a freshly imaged
+spare card. After a successful unmount and reboot, `HWRT /VERIFY` checks
+the on-card results again. Old v1 completion markers are incompatible.
 
 ## Releasing
 

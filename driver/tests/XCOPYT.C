@@ -3,6 +3,8 @@
  * Capture before unmount so its complete FAT audit is timed separately. */
 #include "RWSD.H"
 #include <dos.h>
+#include <dir.h>
+#include <errno.h>
 #include <process.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,11 +21,70 @@ static int query(U16 number,void *out,U16 size) {
     r.x.cx=size; r.x.di=(U16)out; int86x(0x2f,&r,&r,&s);
     return r.x.cflag || r.x.cx!=size;
 }
+/* Compare saved searches against a native hard disk using the same tree.
+ * Leave a wildcard search unfinished after every hit in the outer walk. */
+static int walk(char drive) {
+    char spec[]="C:\\TREE\\NEST\\*.DAT", probe[]="C:\\TREE\\*.BIN";
+    struct ffblk outer,inner,saved;
+    char expected[13];
+    unsigned i;
+    spec[0]=probe[0]=drive;
+    if (findfirst(spec,&outer,0)) return 1;
+    saved=outer;
+    for (i=0;i<54;++i) {
+        sprintf(expected,"F%02u.DAT",i);
+        if (strcmp(outer.ff_name,expected) || findfirst(probe,&inner,0)) return 1;
+        if (i<53 && findnext(&outer)) return 1;
+    }
+    if (!findnext(&outer) || _doserrno!=18) return 1;
+    if (findnext(&saved) || strcmp(saved.ff_name,"F01.DAT")) return 1;
+    printf("%c: 54 files and saved position verified\n",drive);
+    return 0;
+}
+/* WARM exits with 32 unfinished searches. CHECK runs in a new process.
+ * Compare what a DOS program sees, including premature DOS error 18. */
+static int pressure(char drive,int warm) {
+    char spec[48],expected[13];
+    struct ffblk outer,inner;
+    unsigned i;
+    if (warm) {
+        sprintf(spec,"%c:\\SRC\\*.*",drive);
+        if (findfirst(spec,&inner,55)) return 1;
+    }
+    sprintf(spec,"%c:\\SRC\\BATCH\\%s",drive,warm?"*.*":"*.DAT");
+    if (findfirst(spec,&outer,55)) return 1;
+    if (warm) {
+        for (i=0;i<30;++i) {
+            sprintf(spec,"%c:\\D%03u\\*.*",drive,i);
+            if (findfirst(spec,&inner,55)) return 1;
+        }
+        printf("%c: 32 unfinished searches\n",drive);
+        return 0;
+    }
+    for (i=1;i<=54;++i) {
+        sprintf(expected,"N%02u.DAT",i);
+        if (strcmp(outer.ff_name,expected)) return 1;
+        sprintf(spec,"%c:\\SRC\\BATCH\\%c\\*.*",drive,(i&1)?'A':'B');
+        if (findfirst(spec,&inner,55)) return 1;
+        if (i<54 && findnext(&outer)) {
+            printf("%c: premature end after %u/54, DOS=%u\n",drive,i,_doserrno);
+            return 1;
+        }
+    }
+    if (!findnext(&outer) || _doserrno!=18) return 1;
+    printf("%c: 54/54, DOS=18\n",drive);
+    return 0;
+}
 int main(int argc,char **argv) {
     SdDiagnostic before,after;
     DriverInfo info;
     U32 start,end,elapsed;
     int code;
+    if (argc==1) return walk('C') || walk('S');
+    if (argc==2 && (!strcmp(argv[1],"WARM") || !strcmp(argv[1],"CHECK"))) {
+        int warm=!strcmp(argv[1],"WARM");
+        return pressure('C',warm) || pressure('S',warm);
+    }
     if (argc<3 || query(8,&info,sizeof(info)) ||
         query(4,&before,sizeof(before))) {
         puts("XCOPY PROBE FAIL: arguments or resident query unavailable"); return 2;

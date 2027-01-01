@@ -2,15 +2,17 @@
 import ctypes as C
 import pathlib
 import subprocess
+import struct
 import tempfile
 import unittest
+from search_workflows import SearchWorkflows
 import test_redirector as ro
 import test_rw_fs as fs
-from fixture import TEXT
+from fixture import TEXT, RESERVED, entry
 from support import library
 
 
-class WritableRedirectorTests(unittest.TestCase):
+class WritableRedirectorTests(SearchWorkflows, unittest.TestCase):
     memory = ro.RedirectorTests.memory
     put = ro.RedirectorTests.put
     get = ro.RedirectorTests.get
@@ -90,6 +92,40 @@ class WritableRedirectorTests(unittest.TestCase):
         with self.image.open('r+b') as disk:
             disk.seek((2048+32+547+100)*512+100)
             disk.write(b'BAD!')
+
+    def test_displaced_wide_search_survives_small_removal(self):
+        # Extend the two-cluster FAT32 root past 65536 slots. The empty
+        # directory goes into the fourth record of the second cluster.
+        self.path(r'S:\TOREMOVE'); self.call(3)
+        self.assertEqual(self.lib.media_unmount(), 0)
+        self.lib.rw_host_close()
+        layout = self.layout
+        first, count = 2300, 4095
+        with self.image.open('r+b') as disk:
+            for fat in (layout['start']+RESERVED,layout['start']+RESERVED+layout['fatsz']):
+                disk.seek(fat*512+10*4)
+                disk.write(struct.pack('<I', first))
+                disk.seek(fat*512+first*4)
+                disk.write(struct.pack('<4095I', *range(first+1,first+count), 0x0fffffff))
+            for info in (layout['start']+1, layout['start']+7):
+                disk.seek(info*512+488)
+                free = struct.unpack('<I', disk.read(4))[0]
+                disk.seek(info*512+488)
+                disk.write(struct.pack('<I', free-count))
+            deleted = b'\xe5'+bytes(31)
+            disk.seek((layout['data']+8)*512+128)
+            disk.write(deleted*12)
+            disk.seek((layout['data']+first-2)*512)
+            disk.write(deleted*(65536-32))
+            disk.write(entry('WIDE1.DAT',32)+entry('WIDE2.DAT',32)+bytes(32))
+        self.assertEqual(self.lib.rw_host_open(str(self.image).encode(), 3), 0)
+        self.assertEqual(self.lib.media_mount(), 0)
+        self.assertEqual(self.first(4096, r'S:\*.DAT'), b'WIDE1   DAT')
+        self.first(8192, r'S:\*.TXT')
+        self.path(r'S:\TOREMOVE'); self.call(1)
+        self.assertEqual(self.next_name(4096), b'WIDE2   DAT')
+        self.call(0x1c, error=18)
+        self.clean()
 
     def test_close_persists_bytes_and_timestamp_but_defers_clean_flag(self):
         off=self.created()
@@ -390,6 +426,28 @@ class WritableRedirectorTests(unittest.TestCase):
         self.assertEqual(self.get(self.data, 28), 3)  # bounded attempts
         self.assertNotEqual(self.get(self.data, 30), 0)  # poisoned
 
+    def test_nightwatch_directory_copy_enumerates_all_54_files(self):
+        self.path(r'S:\BATCH'); self.call(3)
+        names = [f'N{i:02}' for i in range(1, 55)]
+        for name in names:
+            off = self.created(f'S:\\BATCH\\{name}.DAT')
+            self.call(6, di=off)
+
+        # Nightwatch saves the outer DTA and performs two exact FindFirst
+        # calls per file (copy_tree and file_copy) before the next FindNext.
+        outer, inner = 8192, 8256
+        self.assertEqual(self.first(outer, r'S:\BATCH\*.*', 0x37), b'.          ')
+        self.call(0x1c)  # skip '..'
+        for name in names:
+            self.pointer(outer)
+            self.call(0x1c)
+            raw = f'{name:<8}DAT'.encode()
+            self.assertEqual(bytes(self.data[outer+21:outer+32]), raw)
+            for _ in range(2):
+                self.assertEqual(self.first(inner, f'S:\\BATCH\\{name}.DAT', 0x37), raw)
+        self.pointer(outer)
+        self.call(0x1c, error=18)
+
     def test_writable_search_attributes_controls_and_flush_chaining(self):
         self.first(8192, 'S:\\README.TXT')
         self.assertEqual(self.data[8192+32], 32)
@@ -503,7 +561,7 @@ class WritableRedirectorTests(unittest.TestCase):
         C.c_uint16.in_dll(self.lib,'resident_bytes').value=36000
         r=self.call(0,ax=0xd74f,bx=0x4f54,dx=0x524f,si=8,cx=32,es=4,di=4096)
         self.assertEqual(r.cx,32)
-        self.assertEqual(self.get(self.data,4096+20),0x0120)
+        self.assertEqual(self.get(self.data,4096+20),0x0130)
         policy=self.call(0,ax=0xd74f,bx=0x4f54,dx=0x524f,si=5)
         self.assertEqual(policy.di,1)
         self.assertEqual(self.get(self.data,4096+22),36000)
@@ -638,7 +696,7 @@ class WritableRedirectorTests(unittest.TestCase):
         before=self.image.read_bytes()
         cds=bytes(self.cds[:88])
         r=self.unload_call(9)
-        self.assertEqual((r.ax,r.bx,r.cx,r.dx,r.di,r.si),(1,256,3,512,2,0x0120))
+        self.assertEqual((r.ax,r.bx,r.cx,r.dx,r.di,r.si),(1,256,3,512,2,0x0130))
         self.assertEqual(bytes(self.cds[:88]),cds)
         self.assertEqual(self.image.read_bytes(),before)
 
